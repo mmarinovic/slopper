@@ -8,9 +8,11 @@ You hop from post to post. The Slop Overlord climbs after you. Every post is som
 
 ## Play
 
-Download the repository and open `index.html` in a browser. There is nothing to install and nothing to build.
+**[Play Slopper in your browser](https://claude.ai/artifact/Sm1LxVvBHtakwTFi3Yeand)**, free, on a computer or a phone.
 
-To put it online, copy the files to any static host. On GitHub, go to Settings, then Pages, and choose the `main` branch.
+To run it yourself, download the repository and open `index.html`. There is nothing to install and nothing to build.
+
+To host your own copy, put the files on any static host. On GitHub, go to Settings, then Pages, and choose the `main` branch.
 
 ## Controls
 
