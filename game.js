@@ -25,14 +25,14 @@
     /* everything to pick up: from which post on, what it says, how long it lasts */
     like: { from: 2, name: 'Like', say: 'Like! A little lift' },
     repost: { from: 4, name: 'Repost', say: 'Repost! Up you go' },
-    mute: { from: 9, name: 'Mute', say: "Muted. He can't move", t: 4 },
-    block: { from: 12, name: 'Block', say: 'Block ready: one free hit' },
+    mute: { from: 9, name: 'Mute', say: 'All frozen. Smash them!', t: 6 },
+    block: { from: 12, name: 'Block', say: 'Block ready: hits bounce back' },
     quote: { from: 16, name: 'Quote', say: 'Quote! Biggest launch' },
     reply: { from: 19, name: 'Reply', say: 'Reply! You shoot back', t: 8 },
     bookmark: { from: 24, name: 'Bookmark', say: 'Bookmark ready! Save your spot' },
     note: { from: 28, name: 'Community Note', say: 'Fake posts are marked', t: 18 },
     trending: { from: 32, name: 'Trending', say: 'Trending! Double points', t: 9 },
-    del: { from: 36, name: 'Delete', say: 'Deleted! Bad posts are gone' },
+    del: { from: 36, name: 'Delete', say: 'Dragged to the trash!' },
     follow: { from: 40, name: 'Follow', say: 'A follower! It collects for you', t: 14 },
   };
   const BIRDS = [
@@ -239,6 +239,13 @@
       nextBoss: trial === undefined || mode === 'daily' ? FIRST : 3,
       trial: mode === 'daily' ? undefined : trial,
       stomps: 0,
+      fire: [],
+      blasts: [],
+      toys: [],
+      viral: 0,
+      virals: 0,
+      army: 0,
+      boom: 0,
       bosses: 0,
       bolts: [],
       drops: [],
@@ -553,19 +560,27 @@
     'AI for the AI',
   ];
   const canSpend = (w) =>
-    w.mega?.k === 'seed' && w.birds[0].alive && w.tick - w.mega.from > 20 && w.tick >= w.mega.y;
+    layer(w, 'seed') &&
+    !flying(w) &&
+    w.mega.k !== 'grass' &&
+    w.birds[0].alive &&
+    w.tick - w.mega.from > 20 &&
+    w.tick >= w.mega.y;
   function spend(w) {
     /* saved with the run like a tap on a message: no message can be open during a Seed Round. mega.y: ready again at */
     if (!canSpend(w)) return;
     const b = w.birds[0],
       m = w.mega;
     b.flaps.push(w.tick * 16 + 3);
-    m.y = w.tick + 42;
-    m.end -= 120;
+    m.y = w.tick + 58;
+    m.end -= 72;
+    m.spent++;
+    m.burn = 60;
     hop(w, 980);
     points(w, 25);
     pop(w, 'Bought: ' + BUYS[(w.seed + m.n * 3 + m.ate++) % BUYS.length], W / 2, 1, '#3ee08f', 19, true);
     w.ev.push('spend');
+    if (m.spent === 8) burnAll(w);
   }
   /* The run is saved as a list: tick * 16, plus what happened: 0 to 2 steer, 3 spend, 4 and 5 jump down and up, 6 bookmark, 7 super, 8 to 10 the card you chose. */
   const replay = (w, f) => {
@@ -623,6 +638,9 @@
     endCombo(w);
     w.mark = null;
     w.mega = null;
+    w.toys = [];
+    w.fire = [];
+    w.blasts = [];
     for (const q of w.posts)
       if (q.kind !== 'fake') {
         q.gone = false;
@@ -657,7 +675,8 @@
   }
   const pop = (w, t, x, y, c = '#fff', z = 15, big = false) =>
     w.pops.push({ t, x, y, c, z, big, age: 0 }); /* big: stays put near the top of the screen */
-  const worth = (w, n) => Math.round((w.on.trending ? n * 2 : n) * DIFFS[w.diff].pay),
+  const worth = (w, n) =>
+      Math.round((w.on.trending ? n * 2 : n) * (w.mega?.plus ? 2 : 1) * DIFFS[w.diff].pay),
     points = (w, n) => {
       w.birds[0].score += worth(w, n);
     };
@@ -687,14 +706,37 @@
     b.spin = v > 800 ? 1 : 0;
   }
   function hurt(w, why) {
-    if (w.fx.lurk) return false;
+    if (w.fx.lurk || w.fx.uni) return false;
     const b = w.birds[0];
-    if (b.hurt > 0 || (w.mega && w.mega.k !== 'seed')) return false;
+    if (b.hurt > 0 || (w.mega && (w.mega.k !== 'seed' || w.mega.plus))) return false;
     b.hurt = 110;
     if (w.shield) {
       w.shield = false;
       w.ev.push('block');
-      pop(w, 'Blocked!', b.x, b.y + 30, '#7cc4ff');
+      const f = w.boss
+        ? null
+        : w.foes
+            .filter((f) => f.y < w.cam + FULL && f.y > w.cam)
+            .sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
+      if (w.boss) {
+        bolt(w);
+        bolt(w, -9);
+      } else if (f) {
+        const dx = f.x - b.x,
+          dy = f.y - b.y - 13,
+          d = Math.hypot(dx, dy) || 1;
+        w.shots.push({
+          x: b.x,
+          y: b.y + 13,
+          vx: (dx / d) * 620,
+          vy: (dy / d) * 620,
+          mine: true,
+          back: true,
+          age: 0,
+        });
+      }
+      points(w, 20);
+      pop(w, w.boss || f ? 'Return to sender!' : 'Blocked!', b.x, b.y + 30, '#7cc4ff', 18);
       return false;
     }
     b.on = null;
@@ -735,8 +777,12 @@
     points(w, 5);
     charge(w, 4);
     if (k in w.on) w.on[k] = a.t * 120;
-    if (k === 'like') hop(w, Math.max(b.vy, 720));
-    if (k === 'repost') hop(w, 1010);
+    if (k === 'like' || k === 'repost') {
+      if (++w.viral < 3) pop(w, `${w.viral} of 3 to go viral`, b.x, b.y + 40, '#ff9ab0', 15);
+    }
+    if (k === 'like') hop(w, Math.max(b.vy, 820));
+    if (k === 'repost') hop(w, 1080);
+    if (w.viral >= 3) goViral(w);
     if (k === 'quote') {
       hop(w, 1180);
       w.posts.push({
@@ -760,52 +806,17 @@
       for (const q of w.posts)
         if (q.kind === 'fake' && !q.gone && q.top < w.cam + FULL + 80) {
           q.gone = true;
+          q.trash = w.tick + n * 9;
           n++;
         }
+      w.del = w.tick;
+      w.line = Math.max(w.cam + peek(w), w.line - 90);
       n += w.foes.length + w.shots.length;
       w.foes = w.foes.filter((f) => f.y > w.cam + FULL + 80);
       w.shots = [];
-      points(w, n * 10);
+      points(w, 20 + n * 20);
     }
   }
-  /* Meme power-ups: rare, big and loud. One at a time, and never the same one twice in a row.
-   zerg and agi carry you up through everything; back is one huge launch that is sometimes over; seed rains coins;
-   vibe plays by itself; grass is a place with no feed and no Overlord. */
-  const MEGAS = {
-    zerg: { name: 'ZERG IT!', say: '128 of you. No plan.', t: 4, c: '#ff8a1f' },
-    agi: { name: 'FELT THE AGI', say: 'You see through posts now', t: 4.5, c: '#ffe27a' },
-    back: { name: "WE'RE SO BACK", say: 'Up only', t: 1.6, c: '#3ee08f' },
-    seed: { name: 'SEED ROUND', say: 'Raised $4M. Spend it on launches!', t: 10, c: '#ffd34d' },
-    vibe: { name: 'VIBE MODE', say: 'Hands off. It plays itself.', t: 7, c: '#ff7ae3' },
-    grass: { name: 'TOUCH GRASS', say: 'What is this green stuff?', t: 11, c: '#8be04e' },
-  };
-  const passing = (w) =>
-    w.mega && (w.mega.k === 'zerg' || w.mega.k === 'agi' || (w.mega.k === 'back' && w.mega.over > 0));
-  function takeMega(w, k) {
-    const b = w.birds[0],
-      m = MEGAS[k];
-    b.on = null;
-    endCombo(w);
-    w.mega = {
-      k,
-      from: w.tick,
-      end: w.tick + m.t * 120,
-      n: w.megas++,
-      over: 0,
-      ate: 0,
-      y: k === 'seed' ? 0 : b.y - 30,
-      buds: [],
-    };
-    points(w, 50);
-    w.ev.push('mega', k);
-    if (k === 'back') hop(w, 1480);
-    if (k === 'grass') goOutside(w);
-  }
-  const hash2 = (n) => {
-    n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
-    n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
-    return (n ^ (n >>> 15)) >>> 0;
-  };
   /* ---------- Touch Grass: a sunny place outside. Heights in here count from the ground. Part of the rules, so no Math.random. ---------- */
   const HOME = [
     'Grandma called. We talked for an hour.',
@@ -835,8 +846,6 @@
       things: [],
       bag: [],
       hops: 0,
-      score: b.score,
-      coins: w.coins,
       snot: 0,
       dog: { x: W * 0.3, vx: 0, face: 1, pet: -999 },
     });
@@ -1004,36 +1013,271 @@
       true,
     );
   }
+  /* ---------- Meme power-ups: rare, big and loud. The player steers all of them. Each is a layer, so that two can run at once: a fusion.
+   zerg: you lead a swarm that eats its way up and grows. agi: the world slows down and you fly along golden thoughts. back: a rocket, and
+   clouds to keep out of. seed: money to burn on launches. vibe: every post you touch turns into something. grass: a place outside. ---------- */
+  const MEGAS = {
+    zerg: { name: 'ZERG IT!', say: 'Lead the swarm. Eat everything!', t: 7, c: '#ff8a1f' },
+    agi: { name: 'FELT THE AGI', say: 'Follow the golden thoughts', t: 7, c: '#ffe27a' },
+    back: { name: "WE'RE SO BACK", say: "Dodge the 'so over' clouds!", t: 6, c: '#3ee08f' },
+    seed: { name: 'SEED ROUND', say: '$8M. Launch 8 times to burn it all!', t: 11, c: '#ffd34d' },
+    vibe: { name: 'VIBE MODE', say: 'Touch a post. See what it becomes.', t: 10, c: '#ff7ae3' },
+    grass: { name: 'TOUCH GRASS', say: 'What is this green stuff?', t: 11, c: '#8be04e' },
+  };
+  const RETREAT = { name: 'COMPANY RETREAT', say: 'Mandatory fun. Double points.', c: '#8be04e' };
+  const FUSE = {
+    'agi+zerg': { name: 'HIVE MIND', say: '128 of you. One thought: up.', c: '#ffb347' },
+    'back+zerg': { name: 'ALL SO BACK', say: 'Every single one of you is back', c: '#9fd84a' },
+    'seed+zerg': { name: 'SERIES Z', say: '128 of you, all raining money', c: '#ffb52e' },
+    'vibe+zerg': { name: 'MERGE CONFLICT', say: '128 agents. One repo.', c: '#ff6fa0' },
+    'agi+back': { name: 'HARD TAKEOFF', say: 'Nobody is at the wheel', c: '#a6f06a' },
+    'agi+seed': { name: '$4B SEED', say: 'No product. Very golden slides.', c: '#ffe27a' },
+    'agi+vibe': { name: 'SELF-IMPROVING', say: 'It rewrote itself. Twice.', c: '#ffa6e8' },
+    'back+seed': { name: 'BLITZSCALE', say: 'Burning $1M a second, upwards', c: '#7be08a' },
+    'back+vibe': { name: 'PUSH TO PROD', say: 'On a Friday. At 5 pm.', c: '#c79bff' },
+    'seed+vibe': { name: 'THE PIVOT', say: 'It is an AI company for cows now', c: '#ffb0c8' },
+  };
+  const FUSED = Object.keys(FUSE);
+  const hash2 = (n) => {
+    n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
+    n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
+    return (n ^ (n >>> 15)) >>> 0;
+  };
+  const layer = (w, k) => !!w.mega && (w.mega.k === k || w.mega.plus === k);
+  const flying = (w) =>
+      !!w.mega && w.mega.k !== 'grass' && (layer(w, 'zerg') || layer(w, 'agi') || layer(w, 'back')),
+    passing = flying;
+  const fuseOf = (m) =>
+    !m.plus ? MEGAS[m.k] : m.k === 'grass' ? RETREAT : FUSE[[m.k, m.plus].sort().join('+')];
+  const fits = (w, k) => !!k && !!w.mega && !w.mega.plus && w.mega.k !== 'grass' && w.mega.k !== k;
+  const ULTMEGA = { buzz: 'vibe', minty: 'seed', hoot: 'agi', ace: 'back', king: 'zerg' };
+  const JUNK = ['tramp', 'rocket', 'cow', 'duck', 'toaster', 'disco', 'pizza', 'merge'];
+  const JUNKSAY = {
+    tramp: 'It is a trampoline',
+    rocket: 'It is a rocket now',
+    cow: 'Moo. +5 coins',
+    duck: 'Rubber duck. It fixed everything.',
+    toaster: 'Toast-driven development',
+    disco: 'Disco. Nobody asked.',
+    pizza: 'Team lunch: free Block',
+    merge: 'Merge conflict. Now there are 3.',
+  };
+  function takeMega(w, k) {
+    const b = w.birds[0],
+      m = MEGAS[k];
+    b.on = null;
+    endCombo(w);
+    if (fits(w, k)) {
+      /* two at once */
+      const o = w.mega;
+      o.plus = k;
+      o.from = w.tick;
+      o.end = w.tick + (k === 'grass' ? m.t : 9.5) * 120;
+      w.ev.push('fuse');
+      points(w, 100);
+      if (k === 'grass') {
+        o.plus = o.k;
+        o.k = k;
+        o.y = b.y - 30;
+      }
+      begin(w, k);
+      if (k !== 'grass') {
+        if (layer(w, 'agi')) layPath(w);
+        if (layer(w, 'back')) layClouds(w);
+        if (!flying(w)) hop(w, 1010);
+      }
+      return;
+    }
+    w.mega = {
+      k,
+      plus: null,
+      from: w.tick,
+      end: w.tick + m.t * 120,
+      n: w.megas++,
+      over: 0,
+      ate: 0,
+      y: k === 'seed' ? 0 : b.y - 30,
+      buds: [],
+      score: b.score,
+      coins: w.coins,
+      swarm: 0,
+      run: 0,
+      missed: 0,
+      path: [],
+      clouds: [],
+      stall: 0,
+      spent: 0,
+      made: 0,
+      offer: 0,
+    };
+    points(w, 50);
+    w.ev.push('mega', k);
+    begin(w, k);
+    if (k === 'agi') layPath(w);
+    if (k === 'back') layClouds(w);
+  }
+  function begin(w, k) {
+    const m = w.mega;
+    if (k === 'zerg') m.swarm = 16;
+    if (k === 'seed') {
+      m.spent = 0;
+      m.y = 0;
+    }
+    if (k === 'grass') goOutside(w);
+    if (k === 'vibe' && !flying(w)) hop(w, 900);
+  }
+  const speedOf = (w) => (layer(w, 'back') ? (layer(w, 'agi') ? 470 : 570) : layer(w, 'zerg') ? 430 : 330);
+  function layPath(w) {
+    /* golden thoughts, always within reach of the steering */
+    const m = w.mega,
+      b = w.birds[0],
+      gap = speedOf(w) * 0.2,
+      n = Math.floor((m.end - w.tick) / 24) - 4,
+      ph = (hash2(w.seed + m.n * 71) % 628) / 100,
+      U = Math.min(W, 430),
+      at = (i) => U * 0.27 * Math.sin(i * 0.3 + ph) + U * 0.1 * Math.sin(i * 0.52 + ph * 2),
+      c = Math.max(U * 0.4, Math.min(W - U * 0.4, b.x));
+    m.path = [];
+    m.run = m.missed = 0;
+    for (let i = 0; i < n; i++)
+      m.path.push({
+        x: Math.max(22, Math.min(W - 22, c + at(i) + (b.x - c - at(0)) * Math.exp(-i / 6))),
+        y: b.y + 150 + i * gap,
+        hit: 0,
+      });
+  }
+  function layClouds(w) {
+    const m = w.mega,
+      b = w.birds[0],
+      v = speedOf(w),
+      n = Math.floor((m.end - w.tick) / 120 / 0.72) - 1;
+    m.clouds = [];
+    let x = b.x;
+    for (let i = 0; i < n; i++) {
+      const y = b.y + 430 + i * v * 0.72,
+        h = hash2(w.seed + m.n * 83 + i * 19),
+        near = m.path.length
+          ? m.path.reduce((p, q) => (Math.abs(q.y - y) < Math.abs(p.y - y) ? q : p))
+          : null;
+      if (near) x = near.x + (near.x < W / 2 ? 1 : -1) * (112 + (h % 30));
+      else
+        x =
+          i % 2
+            ? Math.max(56, Math.min(W - 56, x + (x < W / 2 ? 1 : -1) * (90 + (h % 60))))
+            : 56 + (h % (W - 112));
+      m.clouds.push({ x, y, k: h % 3 });
+      if (W > 400) m.clouds.push({ x: x < W / 2 ? x + W * 0.5 : x - W * 0.5, y: y + 40, k: (h >> 3) % 3 });
+      if (!near)
+        for (let j = 0; j < 3; j++)
+          w.gifts.push({
+            kind: 'coin',
+            x: Math.max(24, Math.min(W - 24, x < W / 2 ? x + 120 : x - 120)),
+            y: y - 30 + j * 30,
+          });
+    }
+  }
+  function eat(w, x, y, n) {
+    /* something was smashed on the way up */
+    const m = w.mega;
+    m.ate++;
+    points(w, n);
+    if (layer(w, 'zerg')) {
+      const was = m.swarm;
+      m.swarm = Math.min(128, m.swarm + 3);
+      if (was < 128 && m.swarm === 128) {
+        w.ev.push('full');
+        pop(w, '128! FULL SWARM', W / 2, 1, '#ff8a1f', 22, true);
+      }
+    }
+    if (layer(w, 'seed')) {
+      w.coins++;
+      w.ev.push('coin');
+    }
+    if (layer(w, 'vibe')) {
+      m.made++;
+      points(w, 10);
+      w.toys.push({
+        k: JUNK[hash2(w.seed + m.made * 13 + w.tick) % 8],
+        x,
+        y,
+        at: w.tick,
+        d: (hash2(w.tick + m.made) % 200) - 100,
+      });
+    }
+    if (w.boss && m.ate % 4 === 0) bolt(w);
+  }
   function endMega(w) {
     const b = w.birds[0],
-      m = w.mega;
+      m = w.mega,
+      Z = layer(w, 'zerg'),
+      A = layer(w, 'agi'),
+      R = layer(w, 'back'),
+      V = layer(w, 'vibe'),
+      S = layer(w, 'seed'),
+      fly = flying(w),
+      F = fuseOf(m);
     w.mega = null;
+    w.toys = [];
     if (m.k === 'grass') backInside(w, m);
-    if (m.k !== 'seed') {
+    if (fly || V) {
       let r = b.row;
       for (const q of w.posts) if (q.top <= b.y && q.i > r) r = q.i;
       b.row = r;
     }
-    if (m.k === 'zerg') {
-      hop(w, 900);
-      pop(w, `Swarm ate ${m.ate}`, b.x, b.y + 40, '#ff8a1f', 18);
+    const got = () => '+' + (b.score - m.score).toLocaleString('en');
+    let up = fly ? 1000 : 0,
+      say = '',
+      c = F.c;
+    if (Z) {
+      const n = m.swarm;
+      up = 1000 + n * 3;
+      if (w.boss && !w.boss.dead) {
+        for (let i = 0; i < Math.min(9, Math.ceil(n / 15)); i++) bolt(w, -i * 8);
+        say = `${n} of you hit the boss!`;
+      } else {
+        points(w, n * 2);
+        w.army = Math.max(w.army, n);
+        say = n >= 128 ? `Swarm of 128! ${got()}` : `Swarm of ${n}. ${got()}`;
+      }
     }
-    if (m.k === 'agi') {
-      hop(w, 700);
-      pop(w, 'It was autocomplete', W / 2, 1, '#ffe27a', 18, true);
+    if (A) {
+      const all = m.path.length > 4 && !m.missed;
+      if (all) {
+        points(w, 300);
+        w.coins += 10;
+        w.ev.push('perfect');
+      }
+      say = all ? `You predicted all of it! ${got()}` : 'It was autocomplete';
     }
-    if (m.k === 'seed') pop(w, 'Runway: 0. Time to pivot.', W / 2, 1, '#ffd34d', 18, true);
-    if (m.k === 'vibe') {
+    if (R) {
+      if (!m.over) {
+        points(w, 300);
+        w.coins += 10;
+        up = 1750;
+        w.ev.push('again');
+        say = `EVEN MORE BACK! ${got()}`;
+        c = '#3ee08f';
+      } else say = 'Never mind';
+    }
+    if (S && !fly && m.spent < 8) say = 'Runway: 0. Time to pivot.';
+    if (V && !fly) {
       let n = 0;
       for (const q of w.posts)
         if (!q.gone && q.top < b.y && q.top > w.line - 20) {
           q.gone = true;
           n++;
         }
-      hop(w, 1180);
+      up = 1180;
       w.ev.push('oops');
-      pop(w, `It deleted ${n} posts. Oops.`, W / 2, 1, '#ff7ae3', 18, true);
+      say = `Shipped ${m.made}. Deleted ${n} posts. Oops.`;
     }
+    if (m.plus && m.k !== 'grass') {
+      say = `${F.name}! ${got()}`;
+      up = Math.max(up, 1480);
+      w.coins += 10;
+    }
+    if (up) hop(w, up);
+    if (say) pop(w, say, W / 2, 1, c, 19, true);
     b.hurt = Math.max(b.hurt, 70);
   }
   function megaStep(w) {
@@ -1041,14 +1285,47 @@
     const b = w.birds[0],
       m = w.mega;
     if (!m) return false;
-    if (m.k === 'zerg' || m.k === 'agi') {
-      b.vy = m.k === 'zerg' ? 470 : 310;
+    if (m.k === 'grass') {
+      outside(w);
+      if (w.tick >= m.end) endMega(w);
+      return !!w.mega;
+    }
+    const Z = layer(w, 'zerg'),
+      A = layer(w, 'agi'),
+      R = layer(w, 'back'),
+      S = layer(w, 'seed'),
+      V = layer(w, 'vibe'),
+      age = w.tick - m.from;
+    /* a second one comes by, to fuse with the first */
+    if (!m.offer && !m.plus && !w.boss && age >= 150) {
+      m.offer = 1;
+      if (m.n === 0 || hash2(w.seed + m.n * 53) % 5 < 2) {
+        const all = ['zerg', 'agi', 'back', 'seed', 'vibe', 'grass'].filter((k) => k !== m.k),
+          k = all[hash2(w.seed + m.n * 37) % all.length];
+        w.gifts.push({
+          kind: k,
+          fuse: true,
+          x: Math.max(
+            50,
+            Math.min(
+              W - 50,
+              b.x + (hash2(w.seed + m.n) % 2 ? 1 : -1) * (60 + (hash2(w.seed + m.n * 5) % 50)),
+            ),
+          ),
+          y: w.cam + FULL + (flying(w) ? speedOf(w) * 1.1 : 40),
+          v: flying(w) ? 0 : 70,
+        });
+      }
+    }
+    if (Z || A || R) {
+      if (m.stall > 0) m.stall--;
+      const v = m.stall > 0 ? 120 : speedOf(w);
+      b.vy += (v - b.vy) * 0.16 + G * DT;
       b.spin = 0;
-      const reach = m.k === 'zerg' ? 95 : 60;
+      const reach = Z ? 46 + m.swarm * 0.42 : 44;
       w.foes = w.foes.filter((f) => {
-        if (Math.abs(f.x - b.x) < reach && Math.abs(f.y - b.y) < reach) {
-          points(w, 25);
-          m.ate++;
+        if (Math.abs(f.x - b.x) < reach + 8 && Math.abs(f.y - b.y) < reach) {
+          eat(w, f.x, f.y, 25);
           w.ev.push('stomp');
           return false;
         }
@@ -1056,83 +1333,252 @@
       });
       w.shots = w.shots.filter((s) => s.mine || Math.abs(s.x - b.x) > reach || Math.abs(s.y - b.y) > reach);
       for (const q of w.posts)
-        if (!q.gone && !q.met && q.top < b.y && q.top > b.y - 40) {
-          q.met = true;
-          if (m.k === 'zerg' && b.x > q.x - 60 && b.x < q.x + q.w + 60 && q.kind !== 'step') {
-            q.gone = true;
-            m.ate++;
-            points(w, 10);
-            w.ev.push('crumble');
-          } else if (m.k === 'agi') points(w, 15);
+        if (
+          !q.gone &&
+          q.kind !== 'start' &&
+          q.top > b.y - 26 &&
+          q.top - q.h < b.y + 34 &&
+          b.x > q.x - reach + 14 &&
+          b.x < q.x + q.w + reach - 14
+        ) {
+          q.gone = true;
+          q.smash = w.tick;
+          eat(w, q.x + q.w / 2, q.top, 10);
+          w.ev.push('crumble');
         }
       for (const g of w.gifts)
-        if (!(g.kind in MEGAS) && Math.abs(g.y - b.y) < (m.k === 'agi' ? 260 : 110)) {
+        if (!(g.kind in MEGAS) && Math.abs(g.y - b.y) < 130 && Math.abs(g.x - b.x) < 130) {
           g.x += (b.x - g.x) * 0.07;
           g.y += (b.y + 13 - g.y) * 0.07;
         }
-    }
-    if (m.k === 'back') {
-      m.end = w.tick + 2;
-      if (!m.over && b.vy < 0) {
-        if (!m.sure && hash2(w.seed + m.n * 31) % 2) {
-          m.over = 1;
-          b.vy = -560;
-          w.ev.push('over');
-          pop(w, "IT'S SO OVER", W / 2, 0, '#ff5a70', 30, true);
-        } else {
-          endMega(w);
-          return false;
-        }
-      } else if (m.over && (++m.over > 58 || b.y < w.line + 90)) {
-        hop(w, 760);
-        pop(w, 'Never mind', b.x, b.y + 34, '#3ee08f', 18);
-        endMega(w);
-        return false;
-      }
-    }
-    if (m.k === 'seed' && (w.tick - m.from) % 34 === 0)
-      w.gifts.push({
-        kind: 'coin',
-        x: 24 + (hash2(w.seed + w.tick) % (W - 48)),
-        y: w.cam + FULL + 20,
-        v: 150,
-      });
-    if (m.k === 'vibe') {
-      let best = null,
-        s = -1e9;
-      for (const p of w.posts) {
-        if (p.gone || p.kind === 'fake' || p.top < w.line + 20 || (p.kind === 'poll' && !p.win)) continue;
-        const d = b.vy * b.vy - 2 * G * (p.top - b.y);
-        if (d < 0) continue;
-        const t = (b.vy + Math.sqrt(d)) / G;
-        if (t < 0.05) continue;
-        const e = Math.max(p.x + 14, Math.min(p.x + p.w - 14, b.x)),
-          need = Math.abs(e - b.x);
-        if (need > Math.max(0, b.vx * Math.sign(e - b.x || 1)) * t * 0.5 + 130 * t) continue;
-        const v = p.top - need * 0.15;
-        if (v > s) {
-          s = v;
-          best = [p, t];
-        }
-      }
-      if (best) {
-        const [p, t] = best,
-          q = p.x + p.w / 2 - (b.x + b.vx * t * 0.75);
-        m.d = Math.abs(q) < 10 ? 0 : Math.sign(q);
-      } else m.d = b.x < W / 2 ? 1 : -1;
+      if (A)
+        for (const q of m.path)
+          if (!q.hit && q.y <= b.y + 13) {
+            if (Math.abs(q.x - b.x) < 42) {
+              q.hit = w.tick;
+              m.run++;
+              points(w, Math.min(30, 5 * m.run));
+              w.ev.push('node');
+              if (S) w.coins++;
+            } else {
+              q.hit = -1;
+              m.missed++;
+              m.run = 0;
+            }
+          }
+      if (R)
+        for (const c of m.clouds)
+          if (!c.hit && Math.abs(c.x - b.x) < 58 && Math.abs(c.y - b.y - 13) < 30) {
+            c.hit = w.tick;
+            if (m.sure) {
+              points(w, 30);
+              w.ev.push('stomp');
+            } else {
+              m.over++;
+              m.stall = 45;
+              w.ev.push('over');
+              pop(w, "IT'S SO OVER", W / 2, 0, '#ff5a70', 30, true);
+            }
+          }
+    } else {
+      if (S && age % 34 === 0)
+        w.gifts.push({
+          kind: 'coin',
+          x: 24 + (hash2(w.seed + w.tick) % (W - 48)),
+          y: w.cam + FULL + 20,
+          v: 150,
+        });
+      if (m.burn > 0 && --m.burn % 5 === 0) w.fire.push({ x: b.x, y: b.y, at: w.tick });
       if (b.y < w.line + 14 && b.vy < 0) {
         hop(w, 900);
-        pop(w, 'It meant to do that', b.x, b.y + 36, '#ff7ae3', 16);
+        pop(w, V ? 'It meant to do that' : 'Emergency funding', b.x, b.y + 36, '#ff7ae3', 16);
       }
     }
-    if (m.k === 'grass') outside(w);
     if (w.tick >= m.end) endMega(w);
-    return m.k === 'grass' && !!w.mega;
+    return false;
+  }
+  function junk(w, q) {
+    /* vibe mode: it compiles, nobody knows why */
+    const b = w.birds[0],
+      m = w.mega;
+    b.row = q.i;
+    w.stood = q;
+    if (q.i > b.high) {
+      points(w, (q.i - b.high) * (10 + 5 * has(w, 'farm')));
+      b.high = q.i;
+    }
+    if (q.toy) {
+      hop(w, 1010);
+      w.ev.push('boing');
+      return;
+    }
+    const k = (q.toy = JUNK[(hash2(w.seed + m.n * 7) + m.made * 3) % 8]);
+    q.toyAt = w.tick;
+    q.kind = 'toy';
+    q.win = true;
+    m.made++;
+    points(w, 30);
+    w.ev.push('toy', k);
+    w.toys.push({
+      k,
+      x: q.x + q.w / 2,
+      y: b.y,
+      at: w.tick,
+      d: (b.x < W / 2 ? 1 : -1) * (50 + (hash2(w.tick) % 70)),
+      big: true,
+    });
+    pop(w, JUNKSAY[k], b.x, b.y + 46, '#ffa6ee', 16);
+    hop(
+      w,
+      {
+        tramp: 1250,
+        rocket: 1480,
+        cow: 960,
+        duck: 1010,
+        toaster: 1010,
+        disco: 1010,
+        pizza: 960,
+        merge: 1100,
+      }[k],
+    );
+    if (k === 'cow') w.coins += 5;
+    if (k === 'disco') points(w, 120);
+    if (k === 'pizza') w.shield = true;
+    if (k === 'duck') {
+      const n = w.foes.filter((f) => f.y < w.cam + FULL + 80).length;
+      w.foes = w.foes.filter((f) => f.y > w.cam + FULL + 80);
+      w.shots = w.shots.filter((s) => s.mine);
+      points(w, 50 + n * 25);
+    }
+    if (k === 'toaster')
+      for (let i = 0; i < 5; i++)
+        w.gifts.push({
+          kind: 'coin',
+          x: Math.max(20, Math.min(W - 20, b.x + (i - 2) * 26)),
+          y: b.y + 150 + (2 - Math.abs(i - 2)) * 24,
+        });
+    if (k === 'merge')
+      for (let i = 0; i < 2; i++)
+        w.posts.push({
+          i: b.row,
+          kind: 'quoted',
+          p: w.deck[(w.next + i * 7) % w.deck.length],
+          x: i ? W - 150 : 0,
+          w: 150,
+          h: 44,
+          top: b.y + 110 + i * 70,
+          vx: 0,
+          fall: 0,
+          gone: false,
+        });
+    if (w.boss) bolt(w);
+  }
+  function burnAll(w) {
+    /* all the money is gone, in time */
+    const b = w.birds[0];
+    w.mega.end = w.tick;
+    endMega(w);
+    w.fx.uni = 600;
+    points(w, 200);
+    hop(w, 1350);
+    w.ev.push('uni');
+    pop(w, 'UNICORN! Nothing can touch you', W / 2, 1, '#ffb3f4', 21, true);
+    b.on = null;
+  }
+  function goViral(w) {
+    w.viral = 0;
+    w.boom = 130;
+    hop(w, 1180);
+    w.virals++;
+    w.ev.push('viral');
+    pop(w, 'YOU WENT VIRAL!', W / 2, 1, '#ff5a8a', 24, true);
+  }
+  function sparks(w) {
+    /* what burns and what blows up */
+    const b = w.birds[0];
+    if (w.fx.uni) w.fx.uni--;
+    if (w.boom && --w.boom % 13 === 0) {
+      const h = hash2(w.seed + w.tick),
+        X = 36 + (h % (W - 72)),
+        Y = w.cam + 190 + ((h >> 8) % (FULL - 240));
+      w.blasts.push({ x: X, y: Y, at: w.tick });
+      w.ev.push('blow');
+      points(w, 20);
+      if (w.boom % 39 === 0) {
+        bolt(w);
+      }
+      const near = (a, c, r) => Math.hypot(a - X, c - Y) < r;
+      let n = 0;
+      w.foes = w.foes.filter((f) => !near(f.x, f.y, 130) || (n++, false));
+      w.shots = w.shots.filter((s) => s.mine || !near(s.x, s.y, 130));
+      for (const q of w.posts)
+        if (q.kind === 'fake' && !q.gone && near(q.x + q.w / 2, q.top, 130)) {
+          q.gone = true;
+          n++;
+        }
+      points(w, n * 25);
+      for (let i = 0; i < 2; i++)
+        w.gifts.push({ kind: 'coin', x: Math.max(20, Math.min(W - 20, X + (i * 2 - 1) * 22)), y: Y, v: 60 });
+    }
+    if (w.blasts.length && w.tick - w.blasts[0].at > 60) w.blasts.shift();
+    if (w.fire.length) {
+      if (w.tick - w.fire[0].at > 130) w.fire.shift();
+      if (w.tick % 6 === 0)
+        for (const f of w.fire) {
+          w.foes = w.foes.filter(
+            (o) =>
+              Math.hypot(o.x - f.x, o.y - f.y) > 40 || (points(w, 25), w.coins++, w.ev.push('stomp'), false),
+          );
+          w.shots = w.shots.filter((o) => o.mine || Math.hypot(o.x - f.x, o.y - f.y) > 34);
+          for (const q of w.posts)
+            if (
+              q.kind === 'fake' &&
+              !q.gone &&
+              f.x > q.x - 10 &&
+              f.x < q.x + q.w + 10 &&
+              f.y < q.top + 20 &&
+              f.y > q.top - q.h - 20
+            ) {
+              q.gone = true;
+              points(w, 15);
+              w.coins++;
+              w.ev.push('coin');
+            }
+        }
+    }
+    if (w.army && w.boss && w.boss.t === 230) {
+      const n = Math.min(4, Math.ceil(w.army / 32));
+      for (let i = 0; i < n; i++) bolt(w, -i * 9);
+      w.army = 0;
+      pop(w, 'Your swarm came back for this!', W / 2, 1, '#ff8a1f', 19, true);
+    }
   }
   function land(w, q) {
     const b = w.birds[0];
     b.y = q.top;
     q.hit = w.tick;
+    if (layer(w, 'vibe')) {
+      junk(w, q);
+      return;
+    }
+    if (q.kind === 'toy') {
+      b.row = q.i;
+      hop(w, 1010);
+      w.ev.push('boing');
+      return;
+    }
+    if (w.fx.uni) {
+      b.row = q.i;
+      w.stood = q;
+      if (q.i > b.high) {
+        points(w, (q.i - b.high) * 20);
+        b.high = q.i;
+      }
+      w.coins += 2;
+      hop(w, 1080);
+      w.ev.push('gallop');
+      return;
+    }
     if (cooked(w, q) && !w.fx.lurk && !w.shield) {
       q.gone = true;
       w.ev.push('crumble');
@@ -1231,7 +1677,7 @@
       pop(w, `Show more! +${worth(w, 20)}`, b.x, b.y + 38, '#7cc4ff', 16);
       return;
     }
-    if (w.hand && !b.jump && w.tick - b.want > 14 && w.mega?.k !== 'vibe') {
+    if (w.hand && !b.jump && w.tick - b.want > 14) {
       b.on = q;
       b.vy = 0;
       b.spin = 0;
@@ -1271,15 +1717,17 @@
     if (b.grace > 0) b.grace--;
     /* run, fly, bounce off the edges */
     const still = megaStep(w),
-      steer = w.mega?.k === 'vibe' ? w.mega.d : b.steer * flipped(w);
+      steer = b.steer * flipped(w),
+      air = flying(w) ? 1.7 : 1,
+      top = flying(w) ? RUN * 1.15 : RUN;
     if (steer && !b.grace) {
-      b.vx += steer * (steer * b.vx < 0 ? PUSH * 1.7 : PUSH) * DT;
+      b.vx += steer * (steer * b.vx < 0 ? PUSH * 1.7 : PUSH) * air * DT;
       b.face = steer;
     } else if (!steer) {
-      const d = 520 * DT;
+      const d = 520 * air * DT;
       b.vx = Math.abs(b.vx) < d ? 0 : b.vx - Math.sign(b.vx) * d;
     }
-    b.vx = Math.max(-RUN, Math.min(RUN, b.vx));
+    b.vx = Math.max(-top, Math.min(top, b.vx));
     b.x += b.vx * DT;
     if (b.x < 13) {
       b.x = 13;
@@ -1294,13 +1742,14 @@
     if (w.fx.slow) w.fx.slow--;
     if (has(w, 'facts')) w.on.note = Math.max(w.on.note, 2);
     if (still) return;
+    sparks(w);
     bossStep(w);
     flyStep(w);
     const was = b.y,
       own = b.on;
     if (own) {
       /* standing */
-      if (b.jump || w.tick - b.want < 14 || w.mega?.k === 'vibe') leap(w);
+      if (b.jump || w.tick - b.want < 14) leap(w);
       else if (own.gone || b.x < own.x - 9 || b.x > own.x + own.w + 9) {
         b.on = null;
         b.off = w.tick;
@@ -1375,8 +1824,12 @@
         g.y += dy * 0.06;
       }
       if (g.v) g.y -= g.v * DT;
-      if (d < 30 || (g.kind in MEGAS && d < 46 && !w.mega)) {
-        if (g.kind in MEGAS && (w.mega || w.boss)) continue;
+      if (g.fuse && d < 150) {
+        g.x += dx * 0.05;
+        if (!g.v) g.y += dy * 0.03;
+      }
+      if (d < 30 || (g.kind in MEGAS && d < 50 && (!w.mega || fits(w, g.kind)))) {
+        if (g.kind in MEGAS && (w.boss || (w.mega && !fits(w, g.kind)))) continue;
         w.gifts.splice(k, 1);
         take(w, g);
         if (w.mega?.k === 'grass') return;
@@ -1393,8 +1846,17 @@
       const dx = b.x - f.x,
         dy = b.y + 13 - f.y,
         d = Math.sqrt(dx * dx + dy * dy);
+      if (w.on.mute && d < 34) {
+        w.foes.splice(k, 1);
+        points(w, 60);
+        charge(w, 6);
+        pop(w, `Smashed! +${worth(w, 60)}`, f.x, f.y + 20, '#bff0ff', 17);
+        w.ev.push('smash');
+        hop(w, Math.max(b.vy, 620));
+        continue;
+      }
       if (d < 27) {
-        if ((b.vy < 0 && dy > 6) || b.spin) {
+        if (w.fx.uni || (b.vy < 0 && dy > 6) || b.spin) {
           w.foes.splice(k, 1);
           points(w, 25);
           charge(w, 6);
@@ -1440,8 +1902,8 @@
     for (let k = w.shots.length; k-- > 0;) {
       const s = w.shots[k];
       if (!s) continue;
-      s.x += s.vx * DT;
-      s.y += s.vy * DT;
+      s.x += s.vx * DT * slowed(w, s);
+      s.y += s.vy * DT * slowed(w, s);
       if (++s.age > (s.mine ? 170 : 420) || s.x < -20 || s.x > W + 20) {
         w.shots.splice(k, 1);
         continue;
@@ -1476,13 +1938,18 @@
         }
       } else if (Math.abs(s.x - b.x) < 19 && Math.abs(s.y - b.y - 13) < 17) {
         w.shots.splice(k, 1);
+        if (w.on.mute) {
+          points(w, 15);
+          w.ev.push('smash');
+          continue;
+        }
         hurt(w, BARKS[s.t]);
       }
     }
     /* sales messages cover part of the screen for a while */
     /* the screen follows the player up; the Overlord climbs on his own and is never far behind */
     w.cam = Math.max(w.cam, b.y - 330);
-    if (!w.on.mute) w.line += pace(w) * (w.tick < w.reading ? 0.35 : 1) * DT;
+    if (!w.on.mute) w.line += pace(w) * (layer(w, 'agi') ? 0.3 : 1) * (w.tick < w.reading ? 0.35 : 1) * DT;
     w.line = Math.max(w.line, w.cam + peek(w));
     if (w.net > 0) w.net--;
     else if (has(w, 'net') && b.y < w.line + 18 && b.vy < 0) {
@@ -1724,9 +2191,9 @@
       line: 'Did not read the post. Has notes.',
     },
     buzz: {
-      role: 'Autopilot',
+      role: 'Chaos',
       ult: 'Vibe Mode',
-      say: 'The game plays itself. Then it breaks something.',
+      say: 'Every post you touch turns into something. A cow, for example.',
       line: 'It compiles. Nobody knows why.',
     },
     puff: {
@@ -1738,13 +2205,13 @@
     bubbles: {
       role: 'Control',
       ult: 'Deep Freeze',
-      say: 'Freezes the Overlord, reply guys and the boss.',
+      say: 'Freezes the Overlord and the boss, and clears the screen.',
       line: 'Up at 3:45. Cold by 3:46. Insufferable by 3:47.',
     },
     minty: {
       role: 'Money',
       ult: 'Seed Round',
-      say: 'Coins rain, and every tap buys a launch.',
+      say: '$8M for launches. Burn it all in time and you are a Unicorn.',
       line: 'Loves it. Circling back in Q3.',
     },
     mochi: {
@@ -1756,7 +2223,7 @@
     hoot: {
       role: 'Magic',
       ult: 'Feel the AGI',
-      say: 'Float up through every post in a golden beam.',
+      say: 'The world slows down. Fly along the golden thoughts.',
       line: 'Says the words. In the right order. Mostly.',
     },
     comet: {
@@ -1768,7 +2235,7 @@
     ace: {
       role: 'Mobility',
       ult: 'To the Moon',
-      say: 'The biggest launch in the game. It never crashes. This time.',
+      say: 'Ride a rocket through every cloud. It never crashes. This time.',
       line: 'Down 94%. Has never felt better.',
     },
     rose: {
@@ -1780,7 +2247,7 @@
     king: {
       role: 'Swarm',
       ult: 'Swarm Protocol',
-      say: '128 copies of you eat everything on the way up.',
+      say: 'Lead a swarm of you. It eats, it grows, it hits bosses.',
       line: 'Asked nicely to rule. Then stopped asking.',
     },
   };
@@ -1792,7 +2259,8 @@
     w.ult = Math.min(100, w.ult + n * (1 + 0.4 * has(w, 'main')));
     if (was < 100 && w.ult >= 100) w.ev.push('ultready');
   }
-  const canUlt = (w) => w.ult >= 100 && w.birds[0].alive && !w.mega && !w.choice;
+  const canUlt = (w) =>
+    w.ult >= 100 && w.birds[0].alive && (!w.mega || fits(w, ULTMEGA[w.hero])) && !w.choice;
   const fakesNear = (w) => w.posts.filter((q) => q.kind === 'fake' && !q.gone && q.top < w.cam + FULL + 80);
   function ultimate(w) {
     if (!canUlt(w)) return;
@@ -3249,6 +3717,16 @@
       (w) => w.birds[0].score,
       'title:the Feed Itself',
     ],
+    [
+      0,
+      's200',
+      'Please Log Off',
+      'Score 200,000',
+      150,
+      200000,
+      (w) => w.birds[0].score,
+      'title:the Never Offline',
+    ],
     ...[
       ['Actually, You Lost', 'title:Kingslayer'],
       ['Unsubscribed', 'title:the Unfunneled'],
@@ -3405,6 +3883,30 @@
       () => L('late'),
       'title:the Sleepless',
     ],
+    [2, 'fuse1', 'Merged to Main', 'Fuse two meme power-ups', 10, 1, () => L('fuses')],
+    [2, 'fuse6', 'It Compiles, Somehow', 'Discover 6 different fusions', 30, 6, () => bits('fused')],
+    [
+      2,
+      'fuse11',
+      'Full Stack of Everything',
+      'Discover all 11 fusions',
+      60,
+      11,
+      () => bits('fused'),
+      'title:the Fused',
+    ],
+    [
+      2,
+      'uni',
+      'Billion Dollar Nothing',
+      'Burn a whole Seed Round and become a Unicorn',
+      20,
+      1,
+      () => L('unis'),
+      'title:the Unicorn',
+    ],
+    [2, 'viral5', 'Patient Zero', 'Go viral 5 times', 15, 5, () => L('virals')],
+    [2, 'full', 'Strength in Numbers', 'Grow a swarm of 128', 20, 1, () => L('full')],
     [6, 'more', 'Show Even More', 'Open 25 Show more buttons', 10, 25, () => L('more')],
     [
       6,
@@ -3481,6 +3983,14 @@
     else if (e === 'boss') tale.ouch = 0;
     else if (e === 'ouch') tale.ouch = 1;
     else if (e === 'grass') count1('grass');
+    else if (e === 'fuse') {
+      const m = w.mega;
+      if (m) mark1('fused', m.k === 'grass' ? 10 : FUSED.indexOf([m.k, m.plus].sort().join('+')));
+      count1('fuses');
+      if (m?.k === 'grass') count1('grass');
+    } else if (e === 'uni') count1('unis');
+    else if (e === 'viral') count1('virals');
+    else if (e === 'full') count1('full');
     else if (e === 'note') count1('notes');
     else if (e === 'mute') count1('mutes');
     else if (e === 'bossdown') {
@@ -3495,7 +4005,16 @@
     }
     const m = Object.keys(MEGAS).indexOf(e);
     if (m >= 0 && w.mega?.k === e) mark1('memes', m);
-    if (e !== 'flap' && e !== 'big' && e !== 'coin' && e !== 'boing' && e !== 'flutter') {
+    if (
+      e !== 'flap' &&
+      e !== 'big' &&
+      e !== 'coin' &&
+      e !== 'boing' &&
+      e !== 'flutter' &&
+      e !== 'node' &&
+      e !== 'gallop' &&
+      e !== 'crumble'
+    ) {
       tale.ults = w.ults;
       tale.coins = w.coins;
       tale.posts = w.birds[0].high;
@@ -4771,7 +5290,7 @@
     menuWorld = null;
     world = null;
   }
-  const VER = () => 7e4 + W + (byHand() ? 0.5 : 0);
+  const VER = () => 8e4 + W + (byHand() ? 0.5 : 0);
   let sized = '';
   function resize() {
     if (state !== 'over') widen();
@@ -8393,7 +8912,12 @@
         q.fall * q.fall * 0.02 +
         (q.hit && w.tick - q.hit < 14 ? 3 * Math.sin(((w.tick - q.hit) / 14) * Math.PI) : 0);
       if (y > VH + 30 || y + q.h < -10) continue;
-      if (q.gone && q.fall > 170) continue;
+      if (q.gone && (q.fall > 170 || q.trash)) continue;
+      if (q.toy && !q.gone) {
+        drawToy(q, y, w);
+        continue;
+      }
+      if (q.toy) continue;
       const c = card(q);
       if (q.gone) {
         x.save();
@@ -10171,6 +10695,12 @@
         bossdown: [120 + (B?.n || 0) * 25, 'Beat ' + (B ? BOSSES[B.k].name : '')],
         ult: [34, HERO[w.hero].ult],
         mega: [30, w.mega ? MEGAS[w.mega.k].name : ''],
+        fuse: [75, w.mega ? fuseOf(w.mega).name : ''],
+        uni: [70, 'Unicorn'],
+        viral: [45, 'Gone viral'],
+        perfect: [60, 'Predicted all of it'],
+        again: [50, 'Even more back'],
+        full: [40, 'A swarm of 128'],
         bosshit: [9, 'Boss fight'],
         second: [45, 'Back from the dead'],
         net: [30, 'Saved by the net'],
@@ -10857,6 +11387,7 @@
     box(x, a, b, w, h, retro() ? 0 : h / 2);
   };
   let menuBox = null;
+  const slowed = (w, s) => (s.mine ? 1 : w.on.mute ? 0 : layer(w, 'agi') ? 0.2 : 1);
   const LIVE = ['gifts', 'shots', 'foes', 'bolts', 'drops'];
   function keep(w) {
     /* where everything was one step ago */
@@ -10953,7 +11484,7 @@
       () => face1(),
     );
     for (const f of [1, -1]) chores.push(() => sticker(d, 0, true, f));
-    chores.push(() => icon('bolt'), ...outChores());
+    chores.push(() => icon('bolt'), ...outChores(), ...memeChores());
     {
       const a = world?.act || 0;
       chores.unshift(() => scenery(a % 5));
@@ -11006,7 +11537,7 @@
       const a = w.cam + VH - 40,
         z = a + (w.birds[0].vy > 800 ? 900 : 560);
       for (const q of w.posts)
-        if (q.top - q.h < z && q.top > a && !q.gone && !drawn.has(cardKey(q))) {
+        if (q.top - q.h < z && q.top > a && !q.gone && !q.toy && !drawn.has(cardKey(q))) {
           if (performance.now() < till) card(q);
           return;
         }
@@ -11133,7 +11664,7 @@
       if (!out) {
         timeline(w, cam);
         ribbon(w, at);
-        megaBack(w, b, at);
+        memeUnder(w, b, at);
         drawFlying(w, at);
         drawBoss(w, at);
         lordBody(w, b, dt);
@@ -11178,10 +11709,10 @@
           x.restore();
         }
       }
+      if (!out) memeOver(w, b, at);
       megaFront(w, b, at);
       drawShout(w);
-      const loud =
-        w.mega && !(w.mega.k === 'seed' && w.mega.ate) && !w.mega.over && w.tick - w.mega.from < 180;
+      const loud = w.mega && !w.mega.spent && !w.mega.over && w.tick - w.mega.from < 180;
       for (const p of w.pops) {
         if (p.big && (loud || banner)) {
           if (p.y) p.age = 9;
@@ -11350,6 +11881,51 @@
         g.arc(1, 4, 4.5, 0.2, Math.PI - 0.2);
         g.stroke();
       },
+      fuse() {
+        run('square', [262, 330, 392, 523, 659, 784, 1047], 0.045, 0.2, 0.08);
+        tone('sawtooth', 90, 1400, 0.7, 0.1);
+        tone('sine', 70, 40, 0.6, 0.25, 0.3);
+        run('triangle', [784, 1047, 1319], 0.1, 0.4, 0.12);
+      },
+      node() {
+        const n = Math.min(16, world?.mega?.run || 1);
+        run('sine', [587 * 2 ** (n / 12), 880 * 2 ** (n / 12)], 0.045, 0.14, 0.1);
+      },
+      perfect() {
+        run('triangle', [784, 988, 1175, 1568, 1976], 0.08, 0.4, 0.12);
+      },
+      again() {
+        tone('sawtooth', 140, 2400, 1, 0.1);
+        run('square', [523, 659, 784, 1047], 0.08, 0.2, 0.06);
+      },
+      full() {
+        run('sawtooth', [196, 247, 294, 392], 0.07, 0.3, 0.09);
+        tone('sine', 90, 45, 0.5, 0.25);
+      },
+      toy() {
+        const f = [330, 440, 262, 880, 523, 659, 392, 300][((world?.mega?.made || 0) * 3) % 8];
+        tone('square', f, f * 2, 0.1, 0.07);
+        tone('triangle', f * 2, f * 1.5, 0.16, 0.12, 0.08);
+      },
+      smash() {
+        tone('square', 1800, 600, 0.07, 0.07);
+        run('sine', [2637, 2093, 3136], 0.03, 0.1, 0.08);
+      },
+      viral() {
+        run('square', [392, 523, 659, 784, 1047], 0.06, 0.2, 0.08);
+        tone('sawtooth', 80, 900, 0.6, 0.12);
+      },
+      blow() {
+        tone('sawtooth', 220, 40, 0.28, 0.12);
+        tone('sine', 90, 36, 0.3, 0.2);
+      },
+      uni() {
+        run('triangle', [523, 659, 784, 1047, 1319, 1568, 2093], 0.06, 0.4, 0.12);
+      },
+      gallop() {
+        tone('triangle', 420, 840, 0.09, 0.12);
+        tone('sine', 1047, 1568, 0.14, 0.08, 0.05);
+      },
       boing() {
         const n = Math.min(12, (world?.mega?.hops || 0) * 2);
         tone('sine', 180 * 2 ** (n / 12), 520 * 2 ** (n / 12), 0.22, 0.17);
@@ -11439,109 +12015,707 @@
       x.fill();
     }
   };
-  function megaBack(w, b, at) {
-    /* behind the player, over the posts */
-    const m = w.mega;
-    if (!m) return;
-    const X = b.x,
-      Y = at(b.y) - 13,
+  /* What the meme power-ups look like. Pictures are painted once; every layer adds its own part, so that a fusion shows both. */
+  const MEMEART = {
+    glow: () =>
+      (art.glow ??= sheet(160, 160, (g) => {
+        const f = g.createRadialGradient(80, 80, 4, 80, 80, 80);
+        f.addColorStop(0, '#fff');
+        f.addColorStop(0.5, 'rgba(255,226,122,.7)');
+        f.addColorStop(1, 'rgba(255,226,122,0)');
+        g.fillStyle = f;
+        g.fillRect(0, 0, 160, 160);
+      })),
+    node: (on) =>
+      (art['mnode' + on] ??= sheet(56, 56, (g) => {
+        const f = g.createRadialGradient(28, 28, 4, 28, 28, 28);
+        f.addColorStop(0, on ? 'rgba(255,255,255,1)' : 'rgba(255,226,122,.75)');
+        f.addColorStop(1, 'rgba(255,226,122,0)');
+        g.fillStyle = f;
+        g.fillRect(0, 0, 56, 56);
+        g.lineWidth = 5;
+        g.strokeStyle = '#8a5a0c';
+        g.beginPath();
+        g.arc(28, 29, 14, 0, TAU);
+        g.stroke();
+        g.strokeStyle = '#ffd34d';
+        g.beginPath();
+        g.arc(28, 28, 14, 0, TAU);
+        g.stroke();
+        g.strokeStyle = '#fff6c8';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.arc(28, 27, 14.5, Math.PI * 1.1, Math.PI * 1.8);
+        g.stroke();
+        g.fillStyle = '#fff6c8';
+        star(g, 28, 28, 7);
+      })),
+    storm: (k) =>
+      (art['mstorm' + k] ??= sheet(140, 96, (g) => {
+        g.translate(4, 4);
+        g.fillStyle = 'rgba(20,0,16,.45)';
+        for (const [a, b, r] of [
+          [30, 46, 20],
+          [60, 32, 28],
+          [92, 36, 24],
+          [112, 50, 17],
+        ])
+          dot(g, a, b + 6, r + 2);
+        g.fillStyle = vert(g, 4, 66, '#8d3350', '#4a1230');
+        for (const [a, b, r] of [
+          [30, 44, 20],
+          [60, 30, 28],
+          [92, 34, 24],
+          [112, 48, 17],
+        ])
+          dot(g, a, b, r);
+        box(g, 16, 42, 108, 24, 12);
+        g.fillStyle = 'rgba(255,255,255,.13)';
+        g.beginPath();
+        g.ellipse(52, 14, 17, 6, -0.2, 0, TAU);
+        g.fill();
+        g.strokeStyle = '#ffd9e2';
+        g.fillStyle = '#ffd9e2';
+        g.lineWidth = 2.6;
+        g.lineCap = 'round';
+        if (k === 1) {
+          for (const a of [52, 80]) {
+            g.beginPath();
+            g.moveTo(a - 4, 30);
+            g.lineTo(a + 4, 37);
+            g.moveTo(a + 4, 30);
+            g.lineTo(a - 4, 37);
+            g.stroke();
+          }
+        } else {
+          dot(g, 53, 34, 3.4);
+          dot(g, 79, 34, 3.4);
+          g.beginPath();
+          g.moveTo(46, 26);
+          g.lineTo(57, k ? 28 : 23);
+          g.moveTo(86, 26);
+          g.lineTo(75, k ? 28 : 23);
+          g.stroke();
+        }
+        g.beginPath();
+        g.arc(66, 51, 6, Math.PI * 1.15, Math.PI * 1.85);
+        g.stroke();
+        poly(g, '#ffd34d', 58, 66, 70, 66, 65, 76, 74, 76, 56, 92, 61, 79, 53, 79);
+        g.fillStyle = '#fff';
+        g.font = '800 9px "Libre Franklin",sans-serif';
+        g.textAlign = 'center';
+        g.fillText(['so over', 'down 94%', 'pack it up'][k], 98, 60);
+      })),
+    rocket: () =>
+      (art.mrocket ??= sheet(64, 92, (g) => {
+        g.translate(32, 4);
+        poly(g, '#c21f45', -13, 46, -27, 74, -11, 66);
+        poly(g, '#c21f45', 13, 46, 27, 74, 11, 66);
+        g.fillStyle = vert(g, 0, 80, '#fff', '#c4cfe0');
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.bezierCurveTo(22, 16, 20, 52, 12, 72);
+        g.lineTo(-12, 72);
+        g.bezierCurveTo(-20, 52, -22, 16, 0, 0);
+        g.fill();
+        g.fillStyle = '#3ee08f';
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.bezierCurveTo(9, 7, 13, 15, 15, 24);
+        g.lineTo(-15, 24);
+        g.bezierCurveTo(-13, 15, -9, 7, 0, 0);
+        g.fill();
+        g.fillStyle = '#56647a';
+        box(g, -9, 72, 18, 8, 3);
+        say(g, false, 'UP', 0, 58, 11, 800, '#1b7a4c', { al: 'center' });
+      })),
+    flame: () =>
+      (art.mflame ??= sheet(52, 110, (g) => {
+        for (const [w, h, c] of [
+          [24, 104, '#ff5a2e'],
+          [17, 78, '#ffb52e'],
+          [9, 48, '#fff3b8'],
+        ]) {
+          g.fillStyle = c;
+          g.beginPath();
+          g.moveTo(26 - w, 2);
+          g.quadraticCurveTo(26 - w * 0.7, h * 0.6, 26, h);
+          g.quadraticCurveTo(26 + w * 0.7, h * 0.6, 26 + w, 2);
+          g.fill();
+        }
+      })),
+    bill: () =>
+      (art.mbill ??= sheet(30, 20, (g) => {
+        g.fillStyle = '#1b6e42';
+        box(g, 1, 2, 28, 16, 3);
+        g.fillStyle = '#3fae70';
+        box(g, 1, 1, 28, 15, 3);
+        g.fillStyle = '#d3f7df';
+        dot(g, 15, 8.5, 5);
+        say(g, false, '$', 15, 9, 8, 800, '#1b6e42', { al: 'center' });
+      })),
+    fire: () =>
+      (art.mfire ??= sheet(44, 52, (g) => {
+        for (const [r, b, c] of [
+          [19, 30, 'rgba(255,90,30,.92)'],
+          [13, 34, '#ffb52e'],
+          [7, 38, '#fff3b8'],
+        ]) {
+          g.fillStyle = c;
+          g.beginPath();
+          g.moveTo(22, b - r * 1.6);
+          g.bezierCurveTo(22 + r * 1.5, b - r * 0.2, 22 + r, b + r * 0.75, 22, b + r * 0.75);
+          g.bezierCurveTo(22 - r, b + r * 0.75, 22 - r * 1.5, b - r * 0.2, 22, b - r * 1.6);
+          g.fill();
+        }
+      })),
+    blast: () =>
+      (art.mblast ??= sheet(180, 180, (g) => {
+        g.translate(90, 90);
+        for (const [q, c] of [
+          [88, '#ff3b6b'],
+          [70, '#ff9a2e'],
+          [50, '#ffe27a'],
+          [28, '#fff'],
+        ]) {
+          g.fillStyle = c;
+          g.beginPath();
+          for (let i = 0; i < 22; i++) {
+            const u = (i * TAU) / 22,
+              l = i % 2 ? q * 0.66 : q;
+            g.lineTo(Math.cos(u) * l, Math.sin(u) * l);
+          }
+          g.fill();
+        }
+        g.fillStyle = '#ff3b6b';
+        g.translate(-13, -12);
+        g.scale(1.1, 1.1);
+        g.beginPath();
+        g.moveTo(12, 22);
+        g.bezierCurveTo(-8, 8, 2, -4, 12, 5);
+        g.bezierCurveTo(22, -4, 32, 8, 12, 22);
+        g.fill();
+      })),
+    ice: () =>
+      (art.mice ??= sheet(52, 52, (g) => {
+        g.fillStyle = 'rgba(170,230,255,.55)';
+        box(g, 4, 4, 44, 44, 9);
+        g.strokeStyle = '#eafaff';
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.roundRect(4, 4, 44, 44, 9);
+        g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.9)';
+        g.lineWidth = 3;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(11, 20);
+        g.lineTo(20, 11);
+        g.moveTo(12, 29);
+        g.lineTo(17, 24);
+        g.stroke();
+      })),
+    pointer: () =>
+      (art.mpointer ??= sheet(54, 74, (g) => {
+        g.scale(1.7, 1.7);
+        const p = [3, 2, 3, 34, 11, 27, 16, 39, 22, 36.5, 17, 25, 28, 25];
+        g.lineJoin = 'round';
+        poly(g, '#fff', ...p);
+        g.strokeStyle = '#14172b';
+        g.lineWidth = 2.4;
+        g.stroke();
+      })),
+    bin: () =>
+      (art.mbin ??= sheet(76, 84, (g) => {
+        g.translate(38, 6);
+        g.fillStyle = '#5e6d86';
+        box(g, -30, 4, 60, 10, 5);
+        box(g, -10, -3, 20, 10, 4);
+        g.fillStyle = vert(g, 14, 76, '#93a4bf', '#5b6a84');
+        g.beginPath();
+        g.moveTo(-26, 16);
+        g.lineTo(26, 16);
+        g.lineTo(20, 76);
+        g.lineTo(-20, 76);
+        g.fill();
+        g.fillStyle = 'rgba(20,23,43,.35)';
+        for (const a of [-13, -2, 9]) box(g, a, 24, 5, 42, 2.5);
+      })),
+    horn: () =>
+      (art.mhorn ??= sheet(18, 34, (g) => {
+        g.fillStyle = vert(g, 0, 32, '#fff', '#ffd34d', '#ff9adf');
+        g.beginPath();
+        g.moveTo(9, 0);
+        g.lineTo(15, 32);
+        g.lineTo(3, 32);
+        g.fill();
+        g.strokeStyle = 'rgba(180,80,150,.7)';
+        g.lineWidth = 1.6;
+        for (const y of [10, 17, 24]) {
+          g.beginPath();
+          g.moveTo(9 - y * 0.17, y + 2);
+          g.lineTo(9 + y * 0.17, y - 2);
+          g.stroke();
+        }
+      })),
+    toy: (k) =>
+      (art['mtoy' + k] ??= sheet(108, 84, (g) => {
+        g.translate(54, 8);
+        g.lineCap = g.lineJoin = 'round';
+        ({
+          tramp() {
+            g.strokeStyle = '#5b6b86';
+            g.lineWidth = 5;
+            for (const a of [-34, 0, 34]) {
+              g.beginPath();
+              g.moveTo(a * 0.9, 8);
+              g.lineTo(a, 52);
+              g.stroke();
+            }
+            g.fillStyle = '#1d2a55';
+            g.beginPath();
+            g.ellipse(0, 9, 50, 9, 0, 0, TAU);
+            g.fill();
+            g.strokeStyle = '#4fc3f0';
+            g.lineWidth = 5;
+            g.beginPath();
+            g.ellipse(0, 8, 48, 8, 0, 0, TAU);
+            g.stroke();
+          },
+          rocket() {
+            g.save();
+            g.scale(0.86, 0.86);
+            g.drawImage(MEMEART.rocket(), -32, -6, 64, 92);
+            g.restore();
+          },
+          cow() {
+            g.fillStyle = '#fff';
+            box(g, -34, 8, 62, 34, 15);
+            for (const a of [-28, -14, 8, 20]) box(g, a - 4, 34, 9, 26, 3);
+            g.fillStyle = '#2b2b3a';
+            for (const [a, b, p, q] of [
+              [-20, 17, 10, 8],
+              [6, 24, 12, 9],
+              [-4, 12, 6, 4],
+            ]) {
+              g.beginPath();
+              g.ellipse(a, b, p, q, 0.3, 0, TAU);
+              g.fill();
+            }
+            for (const a of [-28, -14, 8, 20]) g.fillRect(a - 4, 55, 9, 5);
+            g.fillStyle = '#ffb3c8';
+            box(g, -6, 40, 13, 7, 3);
+            g.fillStyle = '#fff';
+            box(g, 20, 0, 28, 27, 10);
+            g.fillStyle = '#ffb3c8';
+            box(g, 20, 16, 30, 14, 7);
+            g.fillStyle = '#2b2b3a';
+            dot(g, 29, 9, 2.4);
+            dot(g, 41, 9, 2.4);
+            dot(g, 30, 23, 1.7);
+            dot(g, 40, 23, 1.7);
+            poly(g, '#e8d3a0', 22, 2, 18, -7, 28, 0);
+            poly(g, '#e8d3a0', 46, 2, 50, -7, 40, 0);
+            g.strokeStyle = '#2b2b3a';
+            g.lineWidth = 3;
+            g.beginPath();
+            g.moveTo(-34, 16);
+            g.quadraticCurveTo(-46, 22, -43, 38);
+            g.stroke();
+          },
+          duck() {
+            g.fillStyle = vert(g, 0, 60, '#ffe45c', '#f0a81c');
+            g.beginPath();
+            g.ellipse(-4, 40, 38, 21, 0, 0, TAU);
+            g.fill();
+            dot(g, 18, 16, 18);
+            poly(g, '#ffd034', -40, 34, -50, 18, -24, 28);
+            poly(g, '#ff7a2e', 33, 14, 51, 19, 33, 25);
+            g.fillStyle = '#2b1a14';
+            dot(g, 24, 11, 3);
+            g.fillStyle = '#fff';
+            dot(g, 25, 10, 1);
+            g.fillStyle = 'rgba(200,120,10,.45)';
+            g.beginPath();
+            g.ellipse(-10, 39, 17, 10, -0.2, 0, TAU);
+            g.fill();
+          },
+          toaster() {
+            g.fillStyle = '#e2a75a';
+            box(g, -23, -4, 18, 26, 6);
+            box(g, 5, -4, 18, 26, 6);
+            g.fillStyle = '#ffe2ae';
+            box(g, -20, 0, 12, 20, 4);
+            box(g, 8, 0, 12, 20, 4);
+            g.fillStyle = vert(g, 12, 62, '#ff8a8a', '#c93450');
+            box(g, -38, 14, 76, 46, 13);
+            g.fillStyle = 'rgba(255,255,255,.45)';
+            box(g, -30, 20, 8, 28, 4);
+            g.fillStyle = '#2b1a24';
+            box(g, -26, 15, 23, 4, 2);
+            box(g, 3, 15, 23, 4, 2);
+            dot(g, 28, 40, 5);
+            g.fillStyle = '#8a2038';
+            box(g, -28, 59, 12, 6, 2);
+            box(g, 16, 59, 12, 6, 2);
+          },
+          disco() {
+            g.strokeStyle = '#cfd9ea';
+            g.lineWidth = 2;
+            g.beginPath();
+            g.moveTo(0, -7);
+            g.lineTo(0, 4);
+            g.stroke();
+            g.save();
+            g.beginPath();
+            g.arc(0, 33, 29, 0, TAU);
+            g.clip();
+            const c = ['#ff7ae3', '#7cc4ff', '#ffe27a', '#fff', '#b48bff', '#8df5c0'];
+            for (let i = -4; i < 4; i++)
+              for (let j = 0; j < 8; j++) {
+                g.fillStyle = c[(i * 5 + j * 3 + 40) % 6];
+                g.fillRect(i * 8 + 0.5, 3 + j * 8, 7, 7);
+              }
+            const f = g.createRadialGradient(-9, 22, 4, 0, 33, 31);
+            f.addColorStop(0, 'rgba(255,255,255,.65)');
+            f.addColorStop(0.6, 'rgba(255,255,255,0)');
+            f.addColorStop(1, 'rgba(30,10,70,.55)');
+            g.fillStyle = f;
+            g.fillRect(-30, 3, 60, 60);
+            g.restore();
+          },
+          pizza() {
+            g.fillStyle = '#b8722c';
+            box(g, -42, 10, 84, 10, 5);
+            g.fillStyle = '#ffd35c';
+            g.beginPath();
+            g.moveTo(-40, 17);
+            g.lineTo(40, 17);
+            g.lineTo(0, 70);
+            g.fill();
+            g.fillStyle = '#d8402f';
+            for (const [a, b, r] of [
+              [-19, 26, 6],
+              [12, 28, 7],
+              [0, 46, 5.5],
+            ])
+              dot(g, a, b, r);
+            g.fillStyle = '#3f9e3a';
+            dot(g, -3, 30, 2.6);
+            dot(g, 22, 23, 2.4);
+            g.fillStyle = '#ffd35c';
+            box(g, -14, 45, 6, 17, 3);
+            box(g, 8, 46, 5, 12, 2.5);
+          },
+          merge() {
+            g.strokeStyle = '#ff6fa0';
+            g.lineWidth = 8;
+            g.beginPath();
+            g.moveTo(-30, 8);
+            g.bezierCurveTo(-30, 36, 0, 28, 0, 62);
+            g.stroke();
+            g.strokeStyle = '#4fc3f0';
+            g.beginPath();
+            g.moveTo(30, 8);
+            g.bezierCurveTo(30, 36, 0, 28, 0, 62);
+            g.stroke();
+            for (const [a, b, c] of [
+              [-30, 8, '#ff6fa0'],
+              [30, 8, '#4fc3f0'],
+              [0, 62, '#ffd34d'],
+            ]) {
+              g.fillStyle = '#fff';
+              dot(g, a, b, 9);
+              g.fillStyle = c;
+              dot(g, a, b, 5.5);
+            }
+            g.fillStyle = '#ff3b5c';
+            dot(g, 0, 34, 11);
+            say(g, false, '!', 0, 34.5, 15, 800, '#fff', { al: 'center' });
+          },
+        })[k]();
+      })),
+  };
+  const memeChores = () => [
+    () => MEMEART.glow(),
+    () => MEMEART.node(0),
+    () => MEMEART.node(1),
+    ...[0, 1, 2].map((k) => () => MEMEART.storm(k)),
+    ...['rocket', 'flame', 'bill', 'fire', 'blast', 'ice', 'pointer', 'bin', 'horn'].map(
+      (k) => () => MEMEART[k](),
+    ),
+    ...JUNK.map((k) => () => MEMEART.toy(k)),
+    ...FUSED.map((k) => () => title(FUSE[k].name, nameSize(FUSE[k]), FUSE[k].c)),
+    () => title(RETREAT.name, nameSize(RETREAT), RETREAT.c),
+  ];
+  const RAINBOW = ['#ff5a6e', '#ffa53d', '#ffe45c', '#5fe08a', '#4fc3f0', '#a583ff'];
+  let ribbonAt = [];
+  function drawToy(q, y, w) {
+    /* a post that is something else now */
+    const age = (w.tick - q.toyAt) / 120,
+      calm = save.set.calm,
+      z = calm ? 1 : age < 0.3 ? 1 + Math.sin((age / 0.3) * Math.PI) * 0.5 : 1,
+      u = (w.tick - q.hit) / 120,
+      s = u < 0.4 && !calm ? Math.sin(u * 28) * Math.exp(-u * 7) * 0.25 : 0;
+    x.fillStyle = 'rgba(255,122,227,.85)';
+    box(x, q.x, y, q.w, 8, 4);
+    x.save();
+    x.translate(q.x + q.w / 2, y);
+    x.scale(z * (1 + s * 0.5), z * (1 - s));
+    x.drawImage(MEMEART.toy(q.toy), -54, -8, 108, 84);
+    x.restore();
+  }
+  function drawTrash(w, q, at) {
+    /* Delete: a big pointer drags it away */
+    const u = (w.tick - q.trash) / 62;
+    if (u < 0 || u >= 1) return u < 0;
+    const k = ease(u),
+      X = q.x + q.w / 2,
+      Y = at(q.top) + q.h / 2,
+      a = X + (W - 50 - X) * k,
+      b = Y + (VH - 120 - Y) * k - Math.sin(k * Math.PI) * 40,
+      z = 1 - k * 0.8;
+    x.save();
+    x.translate(a, b);
+    x.rotate(k * 0.5);
+    x.scale(z, z);
+    x.drawImage(card(q), -q.w / 2, -q.h / 2, q.w, q.h);
+    x.restore();
+    x.drawImage(MEMEART.pointer(), a - 4, b - 4, 54, 74);
+    return true;
+  }
+  function memeUnder(w, b, at) {
+    /* on the posts, under the player */
+    const m = w.mega,
       calm = save.set.calm,
       t = calm ? 0 : clock;
-    if (m.k === 'agi') {
-      x.fillStyle = 'rgba(255,236,170,.4)';
-      x.fillRect(0, 0, W, VH);
-      rays(X, Y, 12, VH, 'rgba(255,255,255,.28)', t * 0.5);
-      x.drawImage(
-        (art.glow ??= sheet(160, 160, (g) => {
-          const f = g.createRadialGradient(80, 80, 4, 80, 80, 80);
-          f.addColorStop(0, '#fff');
-          f.addColorStop(0.5, 'rgba(255,226,122,.7)');
-          f.addColorStop(1, 'rgba(255,226,122,0)');
-          g.fillStyle = f;
-          g.fillRect(0, 0, 160, 160);
-        })),
-        X - 80,
-        Y - 80,
-        160,
-        160,
-      );
-      x.strokeStyle = '#fff';
-      x.lineWidth = 3;
-      x.beginPath();
-      x.ellipse(X, Y - 38, 16, 5, 0, 0, TAU);
-      x.stroke();
+    for (const f of w.fire) {
+      const y = at(f.y),
+        u = (w.tick - f.at) / 130,
+        z = (1 - u * 0.6) * (1 + (calm ? 0 : Math.sin(clock * 22 + f.x) * 0.1));
+      if (y < -40 || y > VH + 40) continue;
+      x.globalAlpha = 1 - u * u;
+      x.drawImage(MEMEART.fire(), f.x - 22 * z, y - 34 * z, 44 * z, 52 * z);
+      x.globalAlpha = 1;
     }
-    if (m.k === 'back') {
-      const c = m.over ? '255,70,95' : '62,224,143';
-      x.fillStyle = `rgba(${c},.2)`;
-      x.fillRect(0, 0, W, VH);
-      for (let i = 0; i < 9; i++) {
-        const a = ((i + 0.5) * W) / 9,
-          h = 60 + ((i * 53) % 70) + i * (m.over ? -10 : 22);
-        x.fillStyle = `rgba(${c},.5)`;
-        const y = VH - 120 - h - (m.over ? 0 : i * 20);
-        x.fillRect(a - 9, y, 18, h);
-        x.fillRect(a - 1.5, y - 22, 3, h + 44);
+    if (!w.fx.uni) ribbonAt = [];
+    else {
+      const p = ribbonAt.at(-1);
+      if (!p || Math.abs(p.y - b.y) + Math.abs(p.x - b.x) > 5) ribbonAt.push({ x: b.x, y: b.y });
+      if (ribbonAt.length > 30) ribbonAt.shift();
+      x.lineCap = 'round';
+      x.lineJoin = 'round';
+      x.lineWidth = 5;
+      if (ribbonAt.length > 2)
+        for (const [i, c] of RAINBOW.entries()) {
+          x.strokeStyle = c;
+          x.beginPath();
+          for (const q of ribbonAt) x.lineTo(q.x + (i - 2.5) * 4.5, at(q.y + 10) + (i - 2.5) * 1.5);
+          x.stroke();
+        }
+    }
+    if (!m || m.k === 'grass') return;
+    const X = b.x,
+      Y = at(b.y) - 13,
+      Z = layer(w, 'zerg'),
+      A = layer(w, 'agi'),
+      R = layer(w, 'back'),
+      S = layer(w, 'seed'),
+      V = layer(w, 'vibe'),
+      fly = flying(w),
+      d = fuseOf(m);
+    x.globalAlpha = 0.15;
+    x.fillStyle = d.c;
+    x.fillRect(0, 0, W, VH);
+    x.globalAlpha = 1;
+    if (A) {
+      if (m.plus) 0;
+      else rays(X, Y, 10, VH, 'rgba(255,226,122,.17)', t * 0.4);
+      x.lineCap = 'round';
+      x.lineJoin = 'round';
+      for (const [lw, c] of [
+        [13, 'rgba(255,211,77,.3)'],
+        [3.5, '#fff3b8'],
+      ]) {
+        x.strokeStyle = c;
+        x.lineWidth = lw;
+        x.beginPath();
+        let on = false;
+        for (const q of m.path) {
+          const y = at(q.y);
+          if (y > Y + 60 || y < -90) continue;
+          x.lineTo(q.x, y);
+          on = true;
+        }
+        if (on) x.stroke();
       }
-      x.fillStyle = `rgba(${c},.85)`;
-      x.beginPath();
-      x.moveTo(X - 13, Y + 10);
-      x.lineTo(X + 13, Y + 10);
-      x.lineTo(X + 5, Y + (m.over ? -150 : 190));
-      x.lineTo(X - 5, Y + (m.over ? -150 : 190));
-      x.fill();
+      for (const q of m.path) {
+        const y = at(q.y);
+        if (y < -30 || y > VH + 30) continue;
+        if (q.hit > 0) {
+          const u = (w.tick - q.hit) / 40;
+          if (u < 1) {
+            x.globalAlpha = 1 - u;
+            const z = 1 + u * 1.3;
+            x.drawImage(MEMEART.node(1), q.x - 28 * z, y - 28 * z, 56 * z, 56 * z);
+            x.globalAlpha = 1;
+          }
+        } else {
+          x.globalAlpha = q.hit < 0 ? 0.25 : 1;
+          x.drawImage(MEMEART.node(0), q.x - 28, y - 28, 56, 56);
+          x.globalAlpha = 1;
+        }
+      }
+      x.drawImage(MEMEART.glow(), X - 70, Y - 70, 140, 140);
     }
-    if (m.k === 'vibe') {
-      const f = x.createLinearGradient(0, 0, 0, VH);
-      f.addColorStop(0, 'rgba(255,79,216,.3)');
-      f.addColorStop(1, 'rgba(53,224,232,.22)');
-      x.fillStyle = f;
-      x.fillRect(0, 0, W, VH);
+    if (R) {
+      for (const c of m.clouds) {
+        const y = at(c.y),
+          u = c.hit ? (w.tick - c.hit) / 40 : 0;
+        if (y < -60 || y > VH + 60 || u >= 1) continue;
+        const z = 1 + u * 0.7;
+        x.globalAlpha = 1 - u;
+        x.drawImage(
+          MEMEART.storm(c.k),
+          c.x - 70 * z,
+          y - 42 * z + Math.sin(t * 3 + c.x) * 3,
+          140 * z,
+          96 * z,
+        );
+        x.globalAlpha = 1;
+      }
+      const f = m.stall > 0 ? 0.35 : 1,
+        z = (1 + (calm ? 0 : Math.sin(clock * 40) * 0.12)) * f;
+      x.save();
+      x.translate(X, Y + 6);
+      x.rotate(Math.max(-0.35, Math.min(0.35, b.vx / 900)));
+      x.drawImage(MEMEART.flame(), -26, 58, 52, 110 * z);
+      x.drawImage(MEMEART.rocket(), -32, -26, 64, 92);
+      x.restore();
+    }
+    if (S) {
+      for (let i = 0; i < 14; i++) {
+        const a = (i * 97 + 20) % W,
+          y = ((i * 131 + t * (90 + i * 9)) % (VH + 40)) - 20;
+        x.save();
+        x.translate(a + Math.sin(t * 2 + i) * 9, y);
+        x.rotate(Math.sin(t * 3 + i) * 0.7);
+        x.drawImage(MEMEART.bill(), -15, -10, 30, 20);
+        x.restore();
+      }
+    }
+    for (const o of w.toys) {
+      const u = (w.tick - o.at) / 110;
+      if (u >= 1) continue;
+      const y = at(o.y) - (o.big ? 380 : 90) * Math.sin(u * Math.PI) + u * u * 240,
+        k = o.big ? 0.95 : 0.62;
+      x.save();
+      x.translate(o.x + o.d * u, y);
+      x.rotate(u * o.d * 0.05);
+      x.scale(k, k);
+      x.drawImage(MEMEART.toy(o.k), -54, -40, 108, 84);
+      x.restore();
+    }
+    if (w.toys.length > 16) w.toys.splice(0, w.toys.length - 16);
+    if (V && !fly && !calm) {
       x.strokeStyle = '#ff7ae3';
       x.lineWidth = 2;
-      x.setLineDash([5, 5]);
+      x.setLineDash([6, 5]);
       x.lineDashOffset = -t * 40;
-      x.beginPath();
-      x.arc(X, Y, 29, 0, TAU);
-      x.stroke();
+      for (const q of w.posts) {
+        if (q.gone || q.toy) continue;
+        const y = at(q.top);
+        if (y > -60 && y < VH) x.strokeRect(q.x - 2, y - 2, q.w + 4, q.h + 4);
+      }
       x.setLineDash([]);
     }
-    if (m.k === 'seed') {
-      x.fillStyle = 'rgba(255,211,77,.1)';
-      x.fillRect(0, 0, W, VH);
-      for (let i = 0; i < 12; i++) {
-        const a = (i * 97 + 20) % W,
-          y = ((i * 131 + clock * (90 + i * 9)) % (VH + 40)) - 20;
-        x.save();
-        x.translate(a + Math.sin(clock * 2 + i) * 9, y);
-        x.rotate(Math.sin(clock * 3 + i) * 0.7);
-        x.globalAlpha = 0.8;
-        x.fillStyle = '#2f9e62';
-        box(x, -10, -6, 20, 12, 2);
-        x.fillStyle = '#c9f2d6';
-        dot(x, 0, 0, 3.4);
-        x.restore();
-      }
-    }
-    if (m.k === 'zerg') {
-      x.fillStyle = 'rgba(255,138,31,.12)';
-      x.fillRect(0, 0, W, VH);
-      const c = retro() ? null : tiny(mine(), Math.floor(clock * 35) % 10);
-      for (let i = 0; i < 30; i++) {
+    if (Z) {
+      const c = retro() ? null : tiny(mine(), Math.floor(t * 35) % 10),
+        n = Math.min(m.swarm, calm ? 24 : 90),
+        spread = 0.7 + (m.swarm / 128) * 0.75;
+      for (let i = 0; i < n; i++) {
         const u = i * 2.4 + t * (i % 2 ? 2.6 : -2.1),
-          q = 20 + ((i * 37) % 62),
-          a = X + Math.cos(u) * q * 1.15,
-          y = Y + 16 + Math.sin(u * 1.3) * q * 0.62 + (i % 5) * 7,
-          z = 0.36 + (i % 4) * 0.05;
-        x.save();
-        x.translate(a, y);
-        x.rotate(Math.sin(t * 14 + i) * 0.35);
-        x.scale(i % 2 ? z : -z, z);
-        if (c) x.drawImage(c, -42, -44, 84, 84);
-        else flyer(mine(), 0, 0, 0, clock, false, 1);
-        x.restore();
+          q = 16 + ((i * 37) % 62) * spread,
+          a = X + Math.cos(u) * q * 1.25 - b.vx * 0.04 * (i % 5),
+          y = Y + 14 + Math.sin(u * 1.3) * q * 0.72 + (i % 7) * 7 * spread,
+          z = 26 + (i % 4) * 5;
+        if (c) x.drawImage(c, a - z / 2, y - z / 2, z, z);
+        else flyer(mine(), a, y, 0, clock, false, 0.35);
       }
     }
+  }
+  function memeOver(w, b, at) {
+    /* over the player */
+    const calm = save.set.calm;
+    for (const q of w.blasts) {
+      const u = (w.tick - q.at) / 52,
+        y = at(q.y);
+      if (u >= 1) continue;
+      const z = 0.35 + ease(Math.min(1, u * 2.4)) * 1.25;
+      x.save();
+      x.globalAlpha = Math.min(1, (1 - u) * 2);
+      x.translate(q.x, y);
+      x.rotate(calm ? 0 : q.x + u * 0.5);
+      x.scale(z, z);
+      x.drawImage(MEMEART.blast(), -90, -90, 180, 180);
+      x.restore();
+    }
+    if (w.fx.uni && b.alive) {
+      const y = at(b.y) - 13;
+      x.save();
+      x.translate(b.x, y);
+      x.rotate(0.35 * b.face);
+      x.drawImage(MEMEART.horn(), -9, -48, 18, 34);
+      x.restore();
+      const n = w.fx.uni / 600,
+        c = 140,
+        X = (W - c) / 2,
+        Y = headH + 15 + (w.boss ? 40 : 0) + (w.mega ? 36 : 0);
+      bar(X, Y, c, 28, '#1a1430');
+      say(x, retro(), 'Unicorn', W / 2, Y + 13, 15, 800, '#ffb3f4', { al: 'center' });
+      x.fillStyle = '#ffb3f4';
+      x.fillRect(X + 14, Y + 22.5, (c - 28) * n, 3);
+    }
+    if (w.on.mute) {
+      const M = MEMEART.ice();
+      for (const f of w.foes) {
+        const y = at(f.y);
+        if (y > -30 && y < VH + 30) x.drawImage(M, f.x - 24, y - 24, 48, 48);
+      }
+      for (const s of w.shots)
+        if (!s.mine) {
+          const y = at(s.y);
+          if (y > -30 && y < VH + 30) x.drawImage(M, s.x - 20, y - 18, 40, 34);
+        }
+      const L = at(w.line);
+      x.fillStyle = 'rgba(175,232,255,.42)';
+      x.fillRect(0, L, W, VH - L);
+      x.fillStyle = '#eafaff';
+      for (let a = 0; a < W; a += 26)
+        poly(x, '#eafaff', a, L - 2, a + 26, L - 2, a + 13, L + 14 + ((a * 7) % 13));
+    }
+    if (w.del !== undefined && w.tick - w.del < 170) {
+      const u = (w.tick - w.del) / 170,
+        r = Math.min(1, u * 7, (1 - u) * 7);
+      x.drawImage(MEMEART.bin(), W - 88, VH - 90 * r, 76, 84);
+    }
+    for (const q of w.posts) if (q.trash && w.tick - q.trash < 62) drawTrash(w, q, at);
+    for (const g of w.gifts)
+      if (g.fuse) {
+        const y = at(g.y);
+        if (y < headH + 40 && w.mega) {
+          const X = Math.max(30, Math.min(W - 30, g.x)),
+            z = calm ? 1 : 1 + 0.12 * Math.sin(clock * 12);
+          x.fillStyle = '#fff';
+          poly(x, '#fff', X - 9, headH + 50, X + 9, headH + 50, X, headH + 38);
+          x.save();
+          x.translate(X, headH + 74);
+          x.scale(z, z);
+          x.drawImage(megaFace(g.kind), -22, -22, 44, 44);
+          x.restore();
+          tag('Fuse!', X, headH + 108, 15, '#fff');
+        } else if (w.mega) tag('Fuse!', g.x, y - 46, 17, '#fff');
+      }
   }
   /* ---------- Outside, drawn: everything is painted once and then only moved. ---------- */
   let outCam = 0,
@@ -12497,7 +13671,8 @@
     }
     const more = [];
     if (w.saved && w.mega?.k !== 'grass') more.push(['B', 'Save spot', canMark(w), pin]);
-    if (w.mega?.k === 'seed') more.push(['S', 'Launch', canSpend(w), spend]);
+    if (layer(w, 'seed') && !flying(w) && w.mega.k !== 'grass')
+      more.push(['S', 'Launch', canSpend(w), spend]);
     more.forEach(([k, name, ok, f], i) => {
       const a = X + (i ? -76 : 76),
         y = Y + 3;
@@ -12597,41 +13772,75 @@
     /* the loud part: its name, then how much is left */
     const m = w.mega;
     if (!m) return;
-    const d = MEGAS[m.k],
+    const d = fuseOf(m),
       s = (w.tick - m.from) / 120,
       px = retro(),
-      left = Math.max(0, (m.end - w.tick) / 120);
-    if (m.k === 'vibe') tag(BRAG[((s * 0.9) | 0) % BRAG.length], b.x, at(b.y) - 52, 14, '#ff9af0');
-    if (s < 1.5 && !m.over && !(m.k === 'seed' && m.ate)) {
-      const k = s < 0.14 ? (s / 0.14) * 1.25 : s < 0.24 ? 1.25 - (s - 0.14) * 2.5 : 1,
-        y = VH * 0.33,
-        z = nameSize(d);
-      x.save();
-      x.globalAlpha = Math.min(1, (1.5 - s) * 4);
-      if (!save.set.calm && s < 0.5)
-        rays(W / 2, y, 16, VH, `rgba(255,255,255,${(0.32 * (1 - s * 2)).toFixed(3)})`, s);
-      x.translate(W / 2, y);
-      x.rotate(save.set.calm ? 0 : -0.05 + Math.sin(s * 30) * 0.02 * Math.max(0, 1 - s));
-      x.scale(k, k);
-      words(d.name, 0, 0, z, d.c);
-      x.restore();
-      x.globalAlpha = Math.min(1, (1.5 - s) * 4);
-      tag(d.say, W / 2, y + z * 0.5 + 20, 17, '#fff');
-      x.globalAlpha = 1;
+      left = Math.max(0, (m.end - w.tick) / 120),
+      calm = save.set.calm,
+      fly = flying(w),
+      len = m.plus ? 1.9 : 1.5;
+    if (m.k !== 'grass') {
+      if (layer(w, 'zerg'))
+        tag(
+          String(m.swarm),
+          b.x,
+          at(b.y) - 60 - m.swarm * 0.25,
+          m.swarm === 128 ? 26 : 19,
+          m.swarm === 128 ? '#ffd34d' : '#fff',
+        );
+      else if (layer(w, 'agi') && m.run > 1) tag(`x${m.run}`, b.x, at(b.y) - 54, 19, '#ffd34d');
+      else if (layer(w, 'vibe') && !fly && s > 1.6)
+        tag(BRAG[((s * 0.7) | 0) % BRAG.length], b.x, at(b.y) - 52, 14, '#ff9af0');
     }
-    if (m.k !== 'back') {
-      const t =
-        m.k === 'seed'
-          ? `Runway: ${Math.ceil(left)} month${left > 1 ? 's' : ''}`
-          : (d.name[0] + d.name.slice(1).toLowerCase()).replace('agi', 'AGI');
+    if (s < len && !m.over && !m.spent) {
+      let u = s;
+      const y = VH * 0.33,
+        z = nameSize(d);
+      if (m.plus && !calm) {
+        const h = ease(s / 0.3),
+          f = s < 0.3 ? 1 : Math.max(0, 1 - (s - 0.3) * 5);
+        if (f > 0) {
+          for (const [i, k] of [m.k, m.plus].entries()) {
+            const X = W / 2 + (i ? 1 : -1) * (W * 0.5 * (1 - h) + 16);
+            x.globalAlpha = f;
+            x.drawImage(megaFace(k), X - 44, y - 44, 88, 88);
+          }
+          x.globalAlpha = 1;
+        }
+        u = Math.max(0, s - 0.3);
+      }
+      if (u > 0) {
+        const k = u < 0.14 ? (u / 0.14) * 1.25 : u < 0.24 ? 1.25 - (u - 0.14) * 2.5 : 1;
+        x.save();
+        x.globalAlpha = Math.min(1, (len - s) * 4);
+        if (!calm && u < 0.5)
+          rays(W / 2, y, 16, VH, `rgba(255,255,255,${(0.32 * (1 - u * 2)).toFixed(3)})`, u);
+        x.translate(W / 2, y);
+        x.rotate(calm ? 0 : -0.05 + Math.sin(u * 30) * 0.02 * Math.max(0, 1 - u));
+        x.scale(k, k);
+        words(d.name, 0, 0, z, d.c);
+        x.restore();
+        x.globalAlpha = Math.min(1, (len - s) * 4);
+        tag(d.say, W / 2, y + z * 0.5 + 20, 17, '#fff');
+        if (m.plus) tag('FUSION', W / 2, y - z * 0.5 - 20, 17, '#fff');
+        x.globalAlpha = 1;
+      }
+    }
+    {
+      const S = layer(w, 'seed') && !fly && m.k !== 'grass',
+        t = S
+          ? `$${8 - m.spent}M left to burn`
+          : m.plus
+            ? d.name
+            : (d.name[0] + d.name.slice(1).toLowerCase()).replace('agi', 'AGI');
       x.font = fontOf(px, 800, 15);
-      const c = Math.ceil(x.measureText(m.k === 'seed' ? 'Runway: 10 months' : t).width) + 30,
+      const c = Math.ceil(x.measureText(t).width) + 30,
         X = (W - c) / 2,
         Y = headH + 15 + (w.boss ? 40 : 0);
       bar(X, Y, c, 28, '#1a1430');
       say(x, px, t, W / 2, Y + 13, 15, 800, d.c, { al: 'center' });
       x.fillStyle = d.c;
-      x.fillRect(X + 14, Y + 22.5, ((c - 28) * left) / d.t, 3);
+      x.fillRect(X + 14, Y + 22.5, (c - 28) * Math.min(1, left / (m.plus ? 9.5 : d.t)), 3);
     }
   }
   function hud(w, px, dt) {
@@ -12819,8 +14028,8 @@
     const B = world.boss,
       at = B ? [B.x, VH - B.h] : null;
     if (e === 'stomp' && !calm) freeze = 0.035;
-    if (e === 'mega' || e === 'ult') {
-      if (!calm) freeze = 0.09;
+    if (e === 'mega' || e === 'ult' || e === 'fuse') {
+      if (!calm) freeze = e === 'fuse' ? 0.16 : 0.09;
       squash = 1;
     }
     if (e === 'ult') {
@@ -12971,27 +14180,31 @@
   let askedAt = 0;
   /* ---------- The guide: opens only from the question mark in Settings. Every picture is drawn by the code that draws it in play. ---------- */
   const MEGASAY = {
-    zerg: '128 copies of you eat every post on the way up. You cannot be hurt.',
-    agi: 'You float up through every post in a golden beam. You cannot be hurt.',
-    back: 'One giant launch. Sometimes it is so over halfway, and then it never was.',
-    seed: 'Coins rain for 10 seconds. Each tap on Launch buys a big jump, and costs a second of it.',
-    vibe: 'Hands off for 7 seconds. The game steers and jumps for you.',
+    zerg: 'You lead a swarm that eats posts and reply guys. It grows to 128. What is left comes back to hit the next boss. Nothing can hurt you.',
+    agi: 'The world slows down and you fly. Follow the golden thoughts: more in a row pay more, and all of them pay 300.',
+    back: 'You ride a rocket. Dodge all the clouds and it launches you a second time.',
+    seed: 'Coins rain and you have $8M. Each launch burns $1M and leaves a trail of fire. Burn it all in time and you are a Unicorn: nothing can touch you, and every post pays coins.',
+    vibe: 'Every post you touch turns into something: a trampoline, a rocket, a duck, a cow.',
     grass:
-      'The feed disappears. You bounce through a sunny meadow, higher each time. Eat the snacks, pet the dog, and fill baskets with pick-ups for later. He is allergic to it. You come back with a shield and a huge launch.',
+      'You bounce through a sunny meadow, higher each time. Eat the snacks, pet the dog, and fill baskets with pick-ups for later. You come back with a shield and a huge launch.',
   };
   const ACTSAY = {
-    like: 'A little lift.',
-    repost: 'A big jump.',
+    like: 'A lift. Three Likes or Reposts and you go viral: explosions everywhere.',
+    repost: 'A big jump. Counts for going viral too.',
     quote: 'The biggest jump, and an extra post under you.',
-    mute: 'The Overlord and the reply guys stop for 4 seconds.',
-    block: 'A bubble that takes one hit, or saves you from one fake post.',
+    mute: 'Freezes the Overlord, reply guys and their replies for 6 seconds. Fly into the frozen ones to smash them.',
+    block: 'A bubble that takes one hit and sends it back, or saves you from one fake post.',
     reply: 'You fire replies at reply guys and bosses for 8 seconds.',
     bookmark: 'Rare. Tap Save spot to mark your post. If he catches you, you go on from there, once.',
     note: 'Marks every fake post in yellow for 18 seconds.',
     trending: 'All points count double for 9 seconds.',
-    del: 'Removes the fakes and reply guys on the screen, for points.',
+    del: 'Drags fakes and reply guys into the trash, for points, and pushes the Overlord down.',
     follow: 'A follower collects coins and pick-ups for you for 14 seconds.',
   };
+  const cap = (k) =>
+    ({ zerg: 'Zerg It', agi: 'Felt the AGI', back: "We're So Back", seed: 'Seed Round', vibe: 'Vibe Mode' })[
+      k
+    ];
   function guideList() {
     const key = !thumbs(),
       plainPost = POSTS.findIndex((q) => !q[3]),
@@ -13166,6 +14379,32 @@
           MEGAS[k].name,
           MEGASAY[k],
         ]),
+      ],
+      [
+        'Fusions',
+        [...FUSED, 'grass+x'].map((q) => {
+          const [a, c] = q.split('+'),
+            f = FUSE[q] || RETREAT;
+          return [
+            round((g) => {
+              for (const [i, k] of [a, c].entries())
+                if (k in MEGAS) {
+                  g.save();
+                  g.translate(c === 'x' ? 0 : i ? 16 : -16, i ? 8 : -8);
+                  g.scale(1.15, 1.15);
+                  dot2(g, '#fff', 0, 0, 25);
+                  dot2(g, '#1a1430', 0, 0, 22.5);
+                  megaIcon(g, k);
+                  g.restore();
+                }
+            }),
+            f.name,
+            c === 'x'
+              ? 'Touch Grass on top of any other one. Points count double.'
+              : `${cap(a)} and ${cap(c)}. ${f.say}.`.replace('..', '.'),
+          ];
+        }),
+        'Grab a second meme power-up while one is running. Both run at once, and points count double.',
       ],
       [
         'Bosses',
@@ -13359,7 +14598,11 @@
       }
       if (HUE[e]) burst(10, [HUE[e], '#fff']);
       if (e === 'combo' || e === 'thread') burst(18, ['#ffd34d', '#ff5a70', '#7cc4ff']);
-      if (e === 'mega') {
+      if (e === 'blow' || e === 'smash') shake = Math.max(shake, 0.45);
+      if (e === 'smash') burst(14, ['#bff0ff', '#fff', '#7fd4ff']);
+      if (e === 'node') burst(3, ['#ffe27a', '#fff']);
+      if (e === 'toy') burst(10, ['#ff7ae3', '#7cc4ff', '#ffe27a']);
+      if (e === 'mega' || e === 'fuse' || e === 'viral' || e === 'uni' || e === 'again') {
         shake = 1;
         flash = 0.12;
         burst(40, ['#ffd34d', '#ff5a70', '#7cc4ff', '#3ee08f', '#ff7ae3']);

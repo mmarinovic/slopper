@@ -39,7 +39,7 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 - **A super for every character.** Climbing charges it.
 - **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
 - **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and points count 1.5 times. Mythic goes further, doubles your points and adds a twist to every act.
-- **61 achievements** that unlock titles, picture frames and trails.
+- **68 achievements** that unlock titles, picture frames and trails.
 - **Daily quests** and player levels.
 - **Play of the Game**: a replay of your best moment after each run. Tap your score card to save it as a video.
 
@@ -71,12 +71,16 @@ A **Bookmark** is rare. Save a post with it, and when you die you go back to tha
 
 | Power-up | What it does |
 |---|---|
-| Zerg It! | A swarm of tiny copies of you eats its way up |
-| Felt the AGI | You float up through every post. It was autocomplete |
-| We're So Back | A huge launch. Sometimes It's So Over |
-| Seed Round | Coins rain down. Spend a month of runway on a launch |
-| Vibe Mode | The game plays itself, then deletes some posts |
+| Zerg It! | You lead a swarm of tiny copies that eats posts and grows to 128 |
+| Felt the AGI | The world slows down and you fly. Follow the golden thoughts |
+| We're So Back | A rocket. Dodge the clouds and it launches you a second time. Otherwise, it's so over |
+| Seed Round | Coins rain and you have $8M. Each launch burns $1M. Burn it all in time and you are a Unicorn |
+| Vibe Mode | Every post you touch turns into something: a trampoline, a rocket, a duck, a cow |
 | Touch Grass | A sunny meadow to bounce through, while the Overlord sneezes. Carry the pick-ups back |
+
+**Fusions.** Pick up a second power-up while the first is running and the two combine. There are 11 fusions, such as Hive Mind and Push to Prod.
+
+**Going viral.** Collect three Likes or Reposts.
 
 ## Modes
 
