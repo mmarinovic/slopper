@@ -3930,14 +3930,34 @@
 
   /* ---------- Sound, made on the spot ---------- */
   let ac = null;
+  let heard = null; /* the last tap: did the sound move on since then? */
   function wake() {
     if (!save.set.sound) return;
+    const t = performance.now();
     try {
+      if (ac && !document.hidden) {
+        const stuck = heard && heard.of === ac && t - heard.at > 1200 && ac.currentTime === heard.time;
+        if (stuck || ac.state === 'closed') {
+          const old = ac;
+          ac = sfx = band = hall = hiss = null;
+          beatAt = 0;
+          heard = null;
+          old.close?.().catch?.(() => {});
+        }
+      }
       ac ??= new (window.AudioContext || window.webkitAudioContext)();
       if (!sfx) wire();
       if (ac.state !== 'running') ac.resume().catch(() => {});
+      if (!heard || heard.of !== ac || ac.currentTime !== heard.time)
+        heard = { of: ac, at: t, time: ac.currentTime };
     } catch {}
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    heard = null;
+    if (document.hidden) ac.suspend?.().catch(() => {});
+    else wake();
+  });
   function tone(type, f0, f1, len, vol, at = 0) {
     const t = now() + at,
       o = ac.createOscillator(),
@@ -13244,6 +13264,7 @@
     $('s-' + k).onchange = (e) => {
       save.set[k] = e.target.checked;
       store();
+      if (k === 'sound') wake();
     };
 
   document.addEventListener('visibilitychange', () => {
