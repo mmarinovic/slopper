@@ -31,6 +31,8 @@ The faster you run, the higher you jump. Skip posts to build a combo.
 
 If you don't want to press Space, turn on "Jump by yourself" in Settings.
 
+The **Guide** in Settings explains every post, pick-up, power-up, card, super and boss.
+
 ## The climb
 
 - **Five acts**, each with its own painted world and a boss at the end: The Reply King, The Funnel Baron, The Hype Hydra, The Algorithm and The Feed Titan. Grab lightning bolts and chain combos to hit them. After the fifth, they come back harder.

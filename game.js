@@ -1411,6 +1411,7 @@
     /* eyes: where the pupils go, from the middle; r: white, q: pupil */
     {
       name: 'The Reply King',
+      how: 'Floats after you, drops corrections in the red lane and fires replies.',
       say: 'Well, actually...',
       drop: 'A correction!',
       c: '#ff5a70',
@@ -1421,6 +1422,7 @@
     },
     {
       name: 'The Funnel Baron',
+      how: 'Drops upsells in the red lane and fires replies.',
       say: 'Only 3 spots left!',
       drop: 'An upsell!',
       c: '#ffb52e',
@@ -1431,6 +1433,7 @@
     },
     {
       name: 'The Hype Hydra',
+      how: 'Three replies at a time. When angry, three red lanes.',
       say: 'This changes everything!',
       drop: 'A hype wave!',
       c: '#3ee08f',
@@ -1442,6 +1445,7 @@
     },
     {
       name: 'The Algorithm',
+      how: 'Sends push alerts, faster each time.',
       say: 'I know what you want.',
       drop: 'A push alert!',
       c: '#7cc4ff',
@@ -1449,6 +1453,7 @@
     },
     {
       name: 'The Feed Titan',
+      how: 'The toughest of the five. Beat him and it starts again, harder.',
       say: 'I am all posts at once.',
       drop: 'A long post!',
       c: '#c08bff',
@@ -7195,6 +7200,7 @@
       'quests',
       'choose',
       'ach',
+      'help',
     ])
       $(i).hidden = !ids.includes(i);
   };
@@ -9615,6 +9621,320 @@
     })[k]();
   };
   let askedAt = 0;
+  /* ---------- The guide: opens only from the question mark in Settings. Every picture is drawn by the code that draws it in play. ---------- */
+  const MEGASAY = {
+    zerg: '128 copies of you eat every post on the way up. You cannot be hurt.',
+    agi: 'You float up through every post in a golden beam. You cannot be hurt.',
+    back: 'One giant launch. Sometimes it is so over halfway, and then it never was.',
+    seed: 'Coins rain for 10 seconds. Each tap on Launch buys a big jump, and costs a second of it.',
+    vibe: 'Hands off for 7 seconds. The game steers and jumps for you.',
+    grass: 'The feed disappears. Pick up what grows outside for 6 seconds.',
+  };
+  const ACTSAY = {
+    like: 'A little lift.',
+    repost: 'A big jump.',
+    quote: 'The biggest jump, and an extra post under you.',
+    mute: 'The Overlord and the reply guys stop for 4 seconds.',
+    block: 'A bubble that takes one hit, or saves you from one fake post.',
+    reply: 'You fire replies at reply guys and bosses for 8 seconds.',
+    bookmark: 'Rare. Tap Save spot to mark your post. If he catches you, you go on from there, once.',
+    note: 'Marks every fake post in yellow for 18 seconds.',
+    trending: 'All points count double for 9 seconds.',
+    del: 'Removes the fakes and reply guys on the screen, for points.',
+    follow: 'A follower collects coins and pick-ups for you for 14 seconds.',
+  };
+  function guideList() {
+    const key = !thumbs(),
+      plainPost = POSTS.findIndex((q) => !q[3]),
+      of = (k) => POSTS.findIndex((q) => q[3]?.kind === k),
+      round = (f) => (g) => {
+        g.translate(48, 48);
+        f(g);
+      };
+    const shot = (q, k) =>
+      Object.assign(
+        (g) => {
+          g.scale(k, k);
+          g.translate(Math.max(0, (112 / k - q.w) / 2), Math.max(1, (62 / k - q.h) / 2));
+          paintCard(g, q, false);
+        },
+        { big: true },
+      ); /* as large as in play, so that the check mark shows */
+    const face = (d, z = 1.35) =>
+        round((g) => {
+          g.scale(z, z);
+          bird(g, d, -1, 9, 0, 0.05);
+        }),
+      boss = (k) =>
+        round((g) => {
+          g.scale(0.52, 0.52);
+          PAINT[k](g);
+          for (const [X, Y, r, q] of BOSSES[k].eyes) {
+            g.fillStyle = RIM;
+            dot(g, X, Y, r + 2.5);
+            g.fillStyle = '#fffbe0';
+            dot(g, X, Y, r);
+            g.fillStyle = '#14051f';
+            dot(g, X, Y + r * 0.25, q);
+          }
+        });
+    return [
+      [
+        'How to play',
+        [
+          [
+            face(mine()),
+            'Climb',
+            key
+              ? 'Run with the arrow keys, jump with Space. Hold Space to keep jumping.'
+              : 'You jump by yourself. Hold the left or right side of the screen to steer.',
+          ],
+          [
+            round((g) => {
+              g.beginPath();
+              g.rect(-48, -34, 96, 70);
+              g.clip();
+              g.scale(0.62, 0.62);
+              g.drawImage(lordHead(), W / 2 - 78, 0, 156, 180, -78, -62, 156, 180);
+              eyesNow()
+                .slice(0, 3)
+                .forEach(([a, q, r, p]) => {
+                  g.fillStyle = '#ff2d50';
+                  dot(g, a, q - 62, p);
+                });
+            }),
+            'The Slop Overlord',
+            'He climbs after you. Touch his slime and he eats you. That ends the run.',
+          ],
+          [
+            round((g) => {
+              golden(g, 'x7', 0, 0, 40);
+            }),
+            'Combo',
+            'Skip a post with one jump, again and again. Longer combos pay much more. In a boss fight each skip also throws a bolt.',
+          ],
+          [
+            (g) => {
+              g.translate(8, 8);
+              bird2dial(g);
+            },
+            'Your super',
+            'The round button fills as you climb. When it glows, ' + (key ? 'press Q.' : 'tap it.'),
+          ],
+          [
+            round((g) => coin(g.scale(2.4, 2.4) || g, 0, 0, 0)),
+            'Coins',
+            'Buy new heroes with them. Heroes only differ in looks and super.',
+          ],
+        ],
+      ],
+      [
+        'Posts',
+        [
+          [
+            shot({ kind: 'post', p: plainPost, w: PLAINW, h: tall(plainPost) }, 0.88),
+            'A post',
+            'Solid. Each new one pays 10 points.',
+          ],
+          [
+            shot({ kind: 'fake', p: plainPost, w: PLAINW, h: tall(plainPost) }, 0.88),
+            'A fake post',
+            'No blue check after the name. It breaks under you.',
+          ],
+          [
+            shot({ kind: 'more', text: '', w: 190, h: 24 }, 0.58),
+            'Show more',
+            'Throws you up high. 20 points.',
+          ],
+          [
+            shot({ kind: 'poll', p: of('poll'), n: 0, w: PAIRW, h: 58 }, 0.65),
+            'A poll',
+            'Two answers side by side. The one that loses falls after a moment.',
+          ],
+          [
+            shot(
+              {
+                kind: 'step',
+                w: STEPW,
+                h: 19 + stepRows(STAIRS[0][1], 1).length * STEPL + 7,
+                text: STAIRS[0][1],
+                who: STAIRS[0][0],
+                n: 1,
+              },
+              0.8,
+            ),
+            'A thread',
+            'Five steps. Land on all of them for 150 points and 5 coins. He climbs slower while you read.',
+          ],
+          [
+            shot({ kind: 'article', p: of('article'), w: 360, h: 98 }, 0.62),
+            'An article',
+            'As wide as a phone, and so long that it slows you down.',
+          ],
+        ],
+      ],
+      [
+        'Trouble',
+        [
+          [
+            round((g) => {
+              const f = POSTS[plainPost][0];
+              g.scale(2.1, 2.1);
+              g.fillStyle = '#ff3b5c';
+              dot(g, 0, 0, 17);
+              avatar(g, 0, 0, 14.5, f);
+              g.strokeStyle = '#14172b';
+              g.lineWidth = 2.4;
+              g.lineCap = 'round';
+              trail(g, -7, -7, -1.5, -4);
+              trail(g, 7, -7, 1.5, -4);
+            }),
+            'Reply guys',
+            'They shoot replies at you. Land on one from above for 25 points.',
+          ],
+          [
+            round((g) => {
+              g.fillStyle = '#fff';
+              box(g, -44, -20, 88, 40, 10);
+              avatar(g, -28, 0, 10, POSTS[plainPost][0]);
+              g.fillStyle = INK;
+              box(g, -10, -10, 48, 20, 10);
+              g.font = '800 11px "Libre Franklin",sans-serif';
+              g.fillStyle = '#fff';
+              g.textAlign = 'center';
+              g.textBaseline = 'middle';
+              g.fillText('Ghost', 14, 0.5);
+            }),
+            'Sales messages',
+            `They cover your view. ${key ? 'Press G' : 'Tap'} to ghost them. Faster pays more.`,
+          ],
+        ],
+      ],
+      [
+        'Pick-ups',
+        Object.keys(ACTS).map((k) => [
+          round((g) => {
+            g.scale(2.3, 2.3);
+            sign(g, k);
+          }),
+          ACTS[k].name,
+          ACTSAY[k],
+        ]),
+      ],
+      [
+        'Meme power-ups',
+        Object.keys(MEGAS).map((k) => [
+          round((g) => {
+            g.scale(1.75, 1.75);
+            dot2(g, '#fff', 0, 0, 25);
+            dot2(g, '#1a1430', 0, 0, 22.5);
+            megaIcon(g, k);
+          }),
+          MEGAS[k].name,
+          MEGASAY[k],
+        ]),
+      ],
+      [
+        'Bosses',
+        [
+          [
+            round((g) => {
+              g.scale(2.3, 2.3);
+              sign(g, 'bolt');
+            }),
+            'Bolts',
+            'Grab them in a boss fight. Each one hits the boss.',
+          ],
+          ...BOSSES.map((B, k) => [boss(k), B.name, B.how]),
+        ],
+      ],
+      [
+        'Power cards',
+        Object.keys(CARDS).map((k) => [
+          round((g) => {
+            g.scale(1.45, 1.45);
+            cardIcon(g, k);
+          }),
+          CARDS[k].name,
+          CARDS[k].say,
+          RARE[CARDS[k].rar],
+        ]),
+        'Beat a boss and pick one of three. It lasts for that run.',
+      ],
+      ['Supers', BIRDS.map((d) => [face(d), HERO[d.id].ult, HERO[d.id].say, d.name]), 'Each hero has one.'],
+    ];
+  }
+  const bird2dial = (g) => {
+    g.fillStyle = vert(g, 4, 76, '#ffe9a0', '#d99a1f', '#8a4a0c');
+    dot(g, 40, 40, 36);
+    g.fillStyle = '#1a1040';
+    dot(g, 40, 40, 32);
+    g.strokeStyle = '#ffd34d';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(40, 40, 29, -Math.PI / 2, Math.PI * 0.9);
+    g.stroke();
+    g.save();
+    g.beginPath();
+    g.arc(40, 40, 25, 0, TAU);
+    g.clip();
+    g.fillStyle = '#d8402f';
+    g.fillRect(0, 0, 80, 80);
+    g.translate(40, 48);
+    bird(g, mine(), 0, 0, 0, 0.05);
+    g.restore();
+  };
+  function openGuide() {
+    const el = (t, c, s) => {
+        const e = document.createElement(t);
+        if (c) e.className = c;
+        if (s) e.textContent = s;
+        return e;
+      },
+      l = guideList();
+    $('hpNav').replaceChildren(
+      ...l.map(([t], i) => {
+        const b = el('button', 'chip', t);
+        b.onclick = () =>
+          $('hp-' + i).scrollIntoView({ behavior: save.set.calm ? 'auto' : 'smooth', block: 'start' });
+        return b;
+      }),
+    );
+    $('hpList').replaceChildren(
+      ...l.map(([t, rows, sub], i) => {
+        const s = el('div', 'hp');
+        s.id = 'hp-' + i;
+        s.append(el('h3', '', t));
+        if (sub) s.append(el('p', 'sub', sub));
+        for (const [draw, name, say, tag] of rows) {
+          const r = el('div', 'row'),
+            c = el('canvas'),
+            d = el('div'),
+            h = el('b', '', name);
+          c.width = draw.big ? 336 : 192;
+          c.height = draw.big ? 186 : 192;
+          if (draw.big) r.className = 'row big';
+          const g = c.getContext('2d');
+          g.scale(draw.big ? 3 : 2, draw.big ? 3 : 2);
+          g.save();
+          try {
+            draw(g);
+          } catch (e) {
+            console.error(e);
+          }
+          g.restore();
+          if (tag) h.append(el('em', '', tag));
+          d.append(h, el('p', '', say));
+          r.append(c, d);
+          s.append(r);
+        }
+        return s;
+      }),
+    );
+    show('help');
+    $('help').firstElementChild.scrollTop = 0;
+    $('hpX').focus({ preventScroll: true });
+  }
   function askCard() {
     /* the world waits while you choose */
     state = 'pick';
@@ -10181,6 +10501,7 @@
       if (buying) endBuy(false);
       else if (state === 'paused') resume();
       else if (!$('look').hidden) closeLook();
+      else if (!$('help').hidden) $('hpX').click();
       else if (['birds', 'settings', 'board', 'quests', 'ach'].some((i) => !$(i).hidden)) home();
       else pause();
       return;
@@ -10510,6 +10831,12 @@
   $('home').onclick = $('quit').onclick = home;
   $('pauseBtn').onclick = pause;
   $('resume').onclick = resume;
+  $('toHelp').onclick = openGuide;
+  $('hpX').onclick = () => {
+    paint();
+    show('settings');
+    $('toHelp').focus({ preventScroll: true });
+  };
   $('toAch').onclick = () => {
     paintAch();
     show('ach');
