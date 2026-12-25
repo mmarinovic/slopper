@@ -1632,7 +1632,7 @@
     menuWorld = null;
     world = null;
   }
-  const VER = () => 1e4 + W + (byHand() ? 0.5 : 0);
+  const VER = () => 2e4 + W + (byHand() ? 0.5 : 0);
   let sized = '';
   function resize() {
     if (state !== 'over') widen();
