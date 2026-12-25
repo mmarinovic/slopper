@@ -1633,14 +1633,22 @@
     world = null;
   }
   const VER = () => 1e4 + W + (byHand() ? 0.5 : 0);
+  let sized = '';
   function resize() {
     if (state !== 'over') widen();
     const w = innerWidth,
       h = innerHeight;
-    let d = Math.min(devicePixelRatio || 1, retro() ? 3 : 2.5);
+    let d = Math.min(devicePixelRatio || 1, retro() ? 3 : pace1.cap);
+    const key = [retro(), d, W, Math.min(w / W, h / FULL).toFixed(4)].join();
     document.body.classList.toggle('retro', retro());
-    art = {};
-    drawn.clear();
+    if (key !== sized || retro()) {
+      sized = key;
+      art = {};
+      drawn.clear();
+      plan();
+    } else {
+      art.sky = null;
+    }
     if (retro()) {
       /* a small picture, enlarged by a whole number */
       let s = Math.min(w / W, h / FULL);
@@ -1658,8 +1666,8 @@
       return;
     }
     x = mx;
-    cv.width = Math.round(w * d);
-    cv.height = Math.round(h * d);
+    if (cv.width !== Math.round(w * d)) cv.width = Math.round(w * d);
+    if (cv.height !== Math.round(h * d)) cv.height = Math.round(h * d);
     const s = Math.min(w / W, h / FULL);
     S = s * d;
     VW = w / s;
@@ -1758,10 +1766,13 @@
   }
   function backdrop(i) {
     /* plain, so the posts stand out; a little lighter at the top */
-    const f = x.createLinearGradient(0, 0, 0, VH);
-    f.addColorStop(0, SCENES[i].top);
-    f.addColorStop(1, SCENES[i].bg);
-    x.fillStyle = f;
+    if (!art.sky || art.sky.i !== i) {
+      const f = x.createLinearGradient(0, 0, 0, VH);
+      f.addColorStop(0, SCENES[i].top);
+      f.addColorStop(1, SCENES[i].bg);
+      art.sky = { i, f };
+    }
+    x.fillStyle = art.sky.f;
     x.fillRect(0, 0, VW, VH);
   }
 
@@ -1863,12 +1874,27 @@
     BLUE = '#1d8fe0';
   const PARENTS = { name: 'Agent Parents', at: '@they-got-engaged', face: 'robot', few: false, n: 3, c: '#e2508a' };
   const by = (name) => POSTS.find((q) => q[0].name === name)[0];
+  const cardKey = (q) => {
+    const o = !!q.open,
+      b = save.set.bold;
+    if (q.key === undefined || q.keyOpen !== o || q.keyBold !== b || q.keyWide !== q.w) {
+      q.keyOpen = o;
+      q.keyBold = b;
+      q.keyWide = q.w;
+      q.key = q.kind + q.p + '|' + q.n + (q.text || '') + (o ? 1 : 0) + q.w + b;
+    }
+    return q.key;
+  };
   function card(q) {
     /* the picture of a post; the newest are kept */
-    const key = [q.kind, q.p, q.n, q.text || '', q.open ? 1 : 0, q.w, save.set.bold].join(),
+    const key = cardKey(q),
       old = drawn.get(key);
     if (old) return old;
-    if (drawn.size > 44) drawn.delete(drawn.keys().next().value);
+    if (drawn.size > (W > 400 ? 96 : 60)) {
+      const k = drawn.keys().next().value;
+      drawn.get(k).width = 0;
+      drawn.delete(k);
+    }
     const c = sheet(q.w, q.h, (g) => paintCard(g, q, retro()));
     drawn.set(key, c);
     return c;
@@ -2684,8 +2710,9 @@
     const shut = clock > lord.blink && n < 0.4;
     eyesNow().forEach(([a, q, r, p], i) => {
       const X = c + a,
-        Y = L + q,
-        dx = X0 - X,
+        Y = L + q;
+      if (Y - r > VH) return;
+      const dx = X0 - X,
         dy = Y0 - 13 - Y,
         d = Math.hypot(dx, dy) || 1,
         m = r - p - 1.5,
@@ -2725,45 +2752,47 @@
       chew = !b.alive && lord.bite > 1.02 && !calm ? Math.sin(clock * 18) * 3 : 0,
       up = 6 + open * 54 + chew,
       dn = 12 + open * 50 - chew;
-    x.save();
-    x.beginPath();
-    x.moveTo(c - mw, my - 10);
-    x.quadraticCurveTo(c, my - up * 1.5 + 4, c + mw, my - 10);
-    x.quadraticCurveTo(c + mw * 0.6, my + dn * 1.5, c, my + dn * 1.5);
-    x.quadraticCurveTo(c - mw * 0.6, my + dn * 1.5, c - mw, my - 10);
-    x.closePath();
-    x.fillStyle = '#2a0618';
-    x.fill();
-    x.strokeStyle = '#b6ff3c';
-    x.lineWidth = 3;
-    x.stroke();
-    x.clip();
-    if (open > 0.1) {
-      x.fillStyle = '#ff5a8a';
+    if (my - 90 < VH) {
+      x.save();
       x.beginPath();
-      x.ellipse(c, my + dn * 1.45, 58, 26 * open + 4, 0, 0, TAU);
+      x.moveTo(c - mw, my - 10);
+      x.quadraticCurveTo(c, my - up * 1.5 + 4, c + mw, my - 10);
+      x.quadraticCurveTo(c + mw * 0.6, my + dn * 1.5, c, my + dn * 1.5);
+      x.quadraticCurveTo(c - mw * 0.6, my + dn * 1.5, c - mw, my - 10);
+      x.closePath();
+      x.fillStyle = '#2a0618';
       x.fill();
+      x.strokeStyle = '#b6ff3c';
+      x.lineWidth = 3;
+      x.stroke();
+      x.clip();
+      if (open > 0.1) {
+        x.fillStyle = '#ff5a8a';
+        x.beginPath();
+        x.ellipse(c, my + dn * 1.45, 58, 26 * open + 4, 0, 0, TAU);
+        x.fill();
+      }
+      for (let i = -6; i < 6; i++) {
+        const a = c + i * 17 + 1,
+          e = 1 - Math.abs(i + 0.5) / 7,
+          u = my - 10 - (up * 1.5 - 14) * 0.5 * e * 2 * 0.5,
+          v = my - 6 + (dn * 1.5 + 4) * Math.min(1, e * 1.25);
+        x.fillStyle = i === 2 ? '#ffc628' : '#fffbe9';
+        x.beginPath();
+        x.moveTo(a, u - 14);
+        x.lineTo(a + 15, u - 14);
+        x.lineTo(a + 12, u + 7);
+        x.lineTo(a + 7.5, u + 13);
+        x.lineTo(a + 3, u + 7);
+        x.fill();
+        x.beginPath();
+        x.moveTo(a + 1, v + 14);
+        x.lineTo(a + 16, v + 14);
+        x.lineTo(a + 8.5, v - 11);
+        x.fill();
+      }
+      x.restore();
     }
-    for (let i = -6; i < 6; i++) {
-      const a = c + i * 17 + 1,
-        e = 1 - Math.abs(i + 0.5) / 7,
-        u = my - 10 - (up * 1.5 - 14) * 0.5 * e * 2 * 0.5,
-        v = my - 6 + (dn * 1.5 + 4) * Math.min(1, e * 1.25);
-      x.fillStyle = i === 2 ? '#ffc628' : '#fffbe9';
-      x.beginPath();
-      x.moveTo(a, u - 14);
-      x.lineTo(a + 15, u - 14);
-      x.lineTo(a + 12, u + 7);
-      x.lineTo(a + 7.5, u + 13);
-      x.lineTo(a + 3, u + 7);
-      x.fill();
-      x.beginPath();
-      x.moveTo(a + 1, v + 14);
-      x.lineTo(a + 16, v + 14);
-      x.lineTo(a + 8.5, v - 11);
-      x.fill();
-    }
-    x.restore();
     if (state === 'play') {
       if (clock > lord.next && !w.dm) {
         const l = n > 0.5 ? CLOSE : TAUNTS;
@@ -2948,11 +2977,13 @@
       },
     })[kind]();
   }
-  function gift(kind, a, b) {
-    const c = (art['g' + kind] ??= sheet(40, 40, (g) => {
+  const icon = (kind) =>
+    (art['g' + kind] ??= sheet(40, 40, (g) => {
       g.translate(20, 20);
       sign(g, kind);
     }));
+  function gift(kind, a, b) {
+    const c = icon(kind);
     put(c, a - 20, b - 20, 40, 40);
   }
   function balloon(t, a, b, mineToo) {
@@ -3039,7 +3070,9 @@
       x.scale(k, k);
       x.fillStyle = '#ff3b5c';
       dot(x, 0, 0, 17);
-      avatar(x, 0, 0, 14.5, who);
+      px1()
+        ? avatar(x, 0, 0, 14.5, who)
+        : x.drawImage((art['f' + who.n] ??= sheet(32, 32, (g) => avatar(g, 16, 16, 14.5, who))), -16, -16, 32, 32);
       x.strokeStyle = '#14172b';
       x.lineWidth = 2.4;
       x.lineCap = 'round';
@@ -3055,6 +3088,7 @@
     }
     for (const q of w.shots) balloon(q.mine ? 'No.' : BARKS[q.t], q.x, at(q.y), q.mine);
   }
+  const px1 = retro;
   function flyer(d, a, b, rot, t, sad, k = 1) {
     if (!retro()) {
       x.save();
@@ -3079,10 +3113,15 @@
     x.drawImage(c, Math.round(a - n / 2), Math.round(b - 46 * k));
   }
   function spin(a, b, t) {
-    if (!retro()) return coin(x, a, b, t);
+    if (!retro()) {
+      const w = 26 * (Math.abs(Math.cos(t * 3)) * 0.75 + 0.25);
+      x.drawImage(face1(), a - w / 2, b - 13, w, 26);
+      return;
+    }
     const f = Math.floor((((t * 3) / Math.PI) % 1) * 6);
     x.drawImage((art['c' + f] ??= sheet(24, 24, (g) => coin(g, 12, 12, ((f / 6) * Math.PI) / 3))), Math.round(a) - 12, Math.round(b) - 12);
   }
+  const face1 = () => (art.coin ??= sheet(26, 26, (g) => coin(g, 13, 13, 0))); /* a coin from the front */
   function coin(g, a, b, t) {
     const w = Math.abs(Math.cos(t * 3)) * 0.75 + 0.25;
     g.save();
@@ -4210,6 +4249,54 @@
     (PEOPLE[d.id] || PEOPLE.crab)(g, t, sad);
     g.restore();
   }
+  /* Words are kept as pictures. A line with a number in it changes all the time, so that one is spelled out from pictures of its letters. */
+  const LOUD = (z) => ({ f: `400 ${z}px "Titan One","Libre Franklin",sans-serif`, ink: '#1d2b4f', edge: z * 0.2, drop: z * 0.06 }),
+    SOFT = (z) => ({ f: fontOf(false, 800, z), ink: '#14172b', edge: z * 0.36, drop: 0 });
+  function inked(t, k, z, fill, part) {
+    /* part: 1 the outline, 2 the letters, 3 both */
+    return note(part + k.f + t + (part > 1 ? fill : '') + S, () => {
+      x.font = k.f;
+      const adv = x.measureText(t).width,
+        w = Math.ceil(adv + k.edge + z * 0.14 + 2),
+        h = Math.ceil(z * 1.7),
+        p = sheet(w, h, (g) => {
+          g.font = k.f;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.lineJoin = 'round';
+          g.strokeStyle = k.ink;
+          g.lineWidth = k.edge;
+          if (part & 1) {
+            if (k.drop) g.strokeText(t, w / 2, h / 2 + k.drop);
+            g.strokeText(t, w / 2, h / 2);
+          }
+          g.fillStyle = fill;
+          if (part & 2) g.fillText(t, w / 2, h / 2);
+        });
+      p.w = w;
+      p.h = h;
+      p.adv = adv;
+      return p;
+    });
+  }
+  const title = (t, z, fill) => inked(t, LOUD(z), z, fill, 3),
+    line = (t, z, fill) => inked(t, SOFT(z), z, fill, 3);
+  const chunks = (t) => t.match(/\d|\D+/g);
+  function spell(t, a, b, k, z, fill, s, edge = true) {
+    const l = chunks(t);
+    let w = 0;
+    for (const c of l) w += inked(c, k, z, fill, 2).adv;
+    a -= (w * s) / 2;
+    for (let part = edge ? 1 : 2; part < 3; part++) {
+      let X = a;
+      for (const c of l) {
+        const q = inked(c, k, z, fill, part);
+        x.drawImage(q, X + ((q.adv - q.w) * s) / 2, b - (q.h * s) / 2, q.w * s, q.h * s);
+        X += q.adv * s;
+      }
+    }
+    return w;
+  }
   function words(t, a, b, size, fill = '#fff') {
     if (retro()) {
       t = String(t);
@@ -4240,16 +4327,9 @@
       x.drawImage(c, Math.round(a - w / 2), Math.round(b - z / 2 - 5));
       return;
     }
-    x.font = `400 ${size}px "Titan One","Libre Franklin",sans-serif`;
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.lineJoin = 'round';
-    x.strokeStyle = '#1d2b4f';
-    x.lineWidth = size * 0.2;
-    x.strokeText(t, a, b + size * 0.06);
-    x.strokeText(t, a, b);
-    x.fillStyle = fill;
-    x.fillText(t, a, b);
+    const q = /\d/.test(t) ? null : title(t, size, fill);
+    if (!q) return spell(String(t), a, b, LOUD(size), size, fill, 1);
+    x.drawImage(q, a - q.w / 2, b - q.h / 2, q.w, q.h);
   }
 
   /* ---------- Game flow ---------- */
@@ -4281,6 +4361,7 @@
   function ready() {
     world = null;
     state = 'menu';
+    judge();
     widen();
     resize();
     const day = dayKey(),
@@ -4314,7 +4395,9 @@
     headH = Math.round((($('pauseBtn').getBoundingClientRect().bottom + 7) / innerHeight) * VH);
   }
   /* Thumbs and keys: hold a side of the screen, or slide a thumb either way. The newest touch counts. */
-  const thumbs = () => matchMedia('(pointer:coarse)').matches,
+  const coarse = matchMedia('(pointer:coarse)'),
+    side = matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)'),
+    thumbs = () => coarse.matches,
     byHand = () => !thumbs() && !save.set.auto;
   const held = new Map();
   let lead = 0;
@@ -4520,6 +4603,174 @@
     x.fillStyle = c;
     box(x, a, b, w, h, retro() ? 0 : h / 2);
   };
+  let menuBox = null;
+  const LIVE = ['gifts', 'shots', 'foes'];
+  function keep(w) {
+    /* where everything was one step ago */
+    const b = w.birds[0];
+    b.lx = b.x;
+    b.ly = b.y;
+    w.lcam = w.cam;
+    w.lline = w.line;
+    for (const l of LIVE)
+      for (const q of w[l]) {
+        q.lx = q.x;
+        q.ly = q.y;
+      }
+    for (const q of w.posts) if (q.vx) q.lx = q.x;
+    if (w.pal) {
+      w.pal.lx = w.pal.x;
+      w.pal.ly = w.pal.y;
+    }
+  }
+  const view = { y: 0, of: null }; /* the camera on the screen: it glides after the one in the rules */
+  const undo = [];
+  function between(w, a, dt, show) {
+    /* a: how far from the last step to the next */
+    const was = undo;
+    was.length = 0;
+    const set = (o, k, v) => {
+        was.push(o, k, o[k]);
+        o[k] = v;
+      },
+      mix = (o, k, l) => {
+        const d = o[k] - l;
+        if (Math.abs(d) < 40) set(o, k, l + d * a);
+      };
+    for (const v of w.ghost ? [w, w.ghost] : [w]) {
+      const b = v.birds[0];
+      if (b.lx !== undefined) {
+        mix(b, 'x', b.lx);
+        mix(b, 'y', b.ly);
+      }
+    }
+    if (w.lcam !== undefined) {
+      mix(w, 'cam', w.lcam);
+      mix(w, 'line', w.lline);
+    }
+    for (const l of LIVE)
+      for (const q of w[l])
+        if (q.lx !== undefined) {
+          mix(q, 'x', q.lx);
+          mix(q, 'y', q.ly);
+        }
+    for (const q of w.posts) if (q.vx && q.lx !== undefined) mix(q, 'x', q.lx);
+    if (w.pal?.lx !== undefined) {
+      mix(w.pal, 'x', w.pal.lx);
+      mix(w.pal, 'y', w.pal.ly);
+    }
+    if (view.of !== w || w.tick === 0) {
+      view.of = w;
+      view.y = w.cam;
+    } else {
+      const d = w.cam - view.y;
+      view.y += d * (1 - Math.exp(-dt / (d < 0 ? 0.16 : 0.055)));
+      view.y = Math.max(view.y, w.cam - 110);
+    }
+    set(w, 'cam', view.y);
+    try {
+      show();
+    } finally {
+      for (let i = was.length; i; i -= 3) was[i - 3][was[i - 2]] = was[i - 1];
+    }
+  }
+  let beat = 1 / 60; /* the time between two frames. Browsers round it, so frames that are nearly even count as even. */
+  function even(dt) {
+    for (const n of [1, 2, 3])
+      if (Math.abs(dt - beat * n) < 0.0026) {
+        if (n === 1) beat += (dt - beat) * 0.04;
+        return beat * n;
+      }
+    if (dt > 0.005 && dt < 0.036) beat += (dt - beat) * 0.15;
+    return dt;
+  }
+  /* Get pictures ready before they are needed, a little in every frame, so that no frame has to draw many at once. */
+  let chores = [];
+  function plan() {
+    chores = [];
+    if (retro()) return;
+    const d = mine();
+    for (const f of [1, -1]) for (let n = 0; n < 10; n++) chores.push(() => sticker(d, (((n + 0.5) / 10) * TAU) / 22, false, f));
+    chores.push(
+      () => lordHead(),
+      () => hand(),
+      () => face1(),
+    );
+    for (const f of [1, -1]) chores.push(() => sticker(d, 0, true, f));
+    for (const k in ACTS) chores.push(() => icon(k));
+    for (const k in MEGAS) chores.push(() => megaFace(k));
+    for (let n = 0; n < 10; n++) chores.push(() => tiny(d, n));
+    for (const n of '0123456789')
+      chores.push(() => {
+        inked(n, LOUD(34), 34, '#fff', 1);
+        inked(n, LOUD(34), 34, '#fff', 2);
+      });
+    const ready = (t, c) =>
+      chores.push(() => {
+        inked(t, SOFT(25), 25, c, 1);
+        inked(t, SOFT(25), 25, c, 2);
+      });
+    for (const n of '0123456789') {
+      ready(n, '#ffd34d');
+      ready(n, INK);
+      ready(n, '#7cc4ff');
+    }
+    for (const t of ['x', '+', ...TIERS.map((q) => q[1] + ' +'), 'COMBO +', 'Ghosted +']) ready(t, '#ffd34d');
+    ready('Combo x', INK);
+    ready('Show more! +', '#7cc4ff');
+    for (const k in ACTS) chores.push(() => line(ACTS[k].say, 18, '#fff'));
+    for (const k in MEGAS) {
+      const m = MEGAS[k];
+      chores.push(
+        () => title(m.name, nameSize(m), m.c),
+        () => line(m.name, 12, m.c),
+        () => line(m.say, 17, '#fff'),
+      );
+    }
+    for (const t of BRAG) chores.push(() => line(t, 14, '#ff9af0'));
+    for (const k in USES) for (const on of [true, false]) chores.push(() => keyPic(184, ...USES[k], on));
+    for (const f of [1, -1]) for (let n = 0; n < 10; n++) chores.push(() => sticker(BIRDS[1], (((n + 0.5) / 10) * TAU) / 22, false, f));
+  }
+  function warm(w, from) {
+    if (retro()) return;
+    const till = from + 5;
+    if (w) {
+      const a = w.cam + VH - 40,
+        z = a + (w.birds[0].vy > 800 ? 900 : 560);
+      for (const q of w.posts)
+        if (q.top - q.h < z && q.top > a && !q.gone && !drawn.has(cardKey(q))) {
+          if (performance.now() < till) card(q);
+          return;
+        }
+    }
+    do {
+      if (!chores.length || performance.now() > till) return;
+      chores.shift()();
+    } while (state !== 'play');
+  }
+  /* Sharpness: full, unless the last run could not keep up. If less detail does not help, it goes back for good. */
+  const pace1 = { cap: 2.5, times: [], was: 0, done: false };
+  function judge() {
+    const t = pace1.times;
+    if (t.length < 240) {
+      t.length = 0;
+      return;
+    }
+    t.sort((a, b) => a - b);
+    const m = t[t.length >> 1];
+    t.length = 0;
+    if (pace1.done) return;
+    if (pace1.was && m > pace1.was * 0.85) {
+      pace1.cap = pace1.old;
+      pace1.done = true;
+      return;
+    }
+    if (m > 0.0205 && pace1.cap > 1.5) {
+      pace1.old = pace1.cap;
+      pace1.was = m;
+      pace1.cap = pace1.cap > 2 ? 2 : 1.5;
+    } else pace1.was = 0;
+  }
   function draw(dt) {
     x.setTransform(S, 0, 0, S, 0, 0);
     x.globalAlpha = 1;
@@ -4547,8 +4798,9 @@
       x.fillStyle = 'rgba(8,9,14,.55)';
       x.fillRect(0, 0, W, VH);
       if (state === 'menu' && $('menu').hidden === false) {
-        const box = $('modes').getBoundingClientRect(),
-          h1 = document.querySelector('#menu h1').getBoundingClientRect(),
+        if (!menuBox || clock > menuBox.at + 0.4)
+          menuBox = { at: clock, box: $('modes').getBoundingClientRect(), h1: document.querySelector('#menu h1').getBoundingClientRect() };
+        const { box, h1 } = menuBox,
           room = ((box.top - h1.bottom) / innerHeight) * VH,
           k = room < 34 ? 0 : Math.round(Math.min(3, room / 38) * 10) / 10;
         if (k)
@@ -4626,10 +4878,10 @@
       for (const p of w.pops) {
         if (p.big && loud) continue;
         p.age += dt;
-        const z = p.age < 0.12 ? p.z * (0.6 + p.age * 3.4) : p.z,
+        const k = p.age < 0.12 ? 0.6 + p.age * 3.4 : 1,
           y = p.big ? headH + (p.y ? 178 : 146) - p.age * 10 : Math.max(headH + 64, at(p.y + p.age * 34));
         x.globalAlpha = Math.min(1, (1.5 - p.age) * 3);
-        if (p.age < 1.5) tag(p.t, p.x, y, z, p.c);
+        if (p.age < 1.5) tag(p.t, p.x, y, p.z, p.c, k);
         x.globalAlpha = 1;
       }
       keyRow(w, b);
@@ -4672,9 +4924,36 @@
       mx.drawImage(low, 0, 0, cv.width, cv.height);
     }
   }
-  function tag(t, a, b, z, c) {
+  const notes = () => (art.notes ??= new Map()); /* words already drawn; the oldest go first */
+  function note(key, make) {
+    const m = notes();
+    let c = m.get(key);
+    if (!c) {
+      if (m.size > 240) m.delete(m.keys().next().value);
+      m.set(key, (c = make()));
+    }
+    return c;
+  }
+  function tag(t, a, b, z, c, k = 1) {
     /* a short note that floats up */
-    x.font = fontOf(retro(), 800, z);
+    if (!retro()) {
+      if (/\d/.test(t)) {
+        const p = SOFT(25);
+        let w = 12;
+        k *= z / 25;
+        for (const q of chunks(t)) w += inked(q, p, 25, c, 2).adv;
+        w *= k;
+        spell(t, Math.max(w / 2 + 5, Math.min(W - w / 2 - 5, a)), b, p, 25, c, k);
+        return;
+      }
+      const q = line(t, z, c),
+        w = q.w * k,
+        h = q.h * k;
+      a = Math.max(w / 2 + 5, Math.min(W - w / 2 - 5, a));
+      x.drawImage(q, a - w / 2, b - h / 2, w, h);
+      return;
+    }
+    x.font = fontOf(true, 800, z);
     const w = x.measureText(t).width / 2;
     a = Math.max(w + 8, Math.min(W - w - 8, a));
     x.textAlign = 'center';
@@ -4760,6 +5039,17 @@
       },
     })[k]();
   }
+  const megaFace = (k) =>
+    (art['m' + k + save.bird] ??= sheet(56, 56, (g) => {
+      g.translate(28, 28);
+      dot2(g, '#fff', 0, 0, 25);
+      dot2(g, '#1a1430', 0, 0, 22.5);
+      megaIcon(g, k);
+    }));
+  const tiny = (d, n) =>
+    (art['z' + d.id + n] ??= sheet(42, 42, (g) =>
+      g.drawImage(sticker(d, (((n + 0.5) / 10) * TAU) / 22, false, 1), 0, 0, 42, 42),
+    )); /* for the swarm */
   function megaGift(k, a, b) {
     const m = MEGAS[k],
       calm = save.set.calm,
@@ -4779,12 +5069,7 @@
     }
     x.fill();
     x.restore();
-    const c = (art['m' + k + save.bird] ??= sheet(56, 56, (g) => {
-      g.translate(28, 28);
-      dot2(g, '#fff', 0, 0, 25);
-      dot2(g, '#1a1430', 0, 0, 22.5);
-      megaIcon(g, k);
-    }));
+    const c = megaFace(k);
     put2(c, -28, -28, 56, 56);
     x.restore();
     tag(m.name, a, b + 44, 12, m.c);
@@ -4812,12 +5097,20 @@
       x.fillStyle = 'rgba(255,236,170,.4)';
       x.fillRect(0, 0, W, VH);
       rays(X, Y, 12, VH, 'rgba(255,255,255,.28)', t * 0.5);
-      const f = x.createRadialGradient(X, Y, 4, X, Y, 80);
-      f.addColorStop(0, '#fff');
-      f.addColorStop(0.5, 'rgba(255,226,122,.7)');
-      f.addColorStop(1, 'rgba(255,226,122,0)');
-      x.fillStyle = f;
-      x.fillRect(X - 80, Y - 80, 160, 160);
+      x.drawImage(
+        (art.glow ??= sheet(160, 160, (g) => {
+          const f = g.createRadialGradient(80, 80, 4, 80, 80, 80);
+          f.addColorStop(0, '#fff');
+          f.addColorStop(0.5, 'rgba(255,226,122,.7)');
+          f.addColorStop(1, 'rgba(255,226,122,0)');
+          g.fillStyle = f;
+          g.fillRect(0, 0, 160, 160);
+        })),
+        X - 80,
+        Y - 80,
+        160,
+        160,
+      );
       x.strokeStyle = '#fff';
       x.lineWidth = 3;
       x.beginPath();
@@ -4879,7 +5172,7 @@
     if (m.k === 'zerg') {
       x.fillStyle = 'rgba(255,138,31,.12)';
       x.fillRect(0, 0, W, VH);
-      const c = retro() ? null : sticker(mine(), clock, false, 1);
+      const c = retro() ? null : tiny(mine(), Math.floor(clock * 35) % 10);
       for (let i = 0; i < 30; i++) {
         const u = i * 2.4 + t * (i % 2 ? 2.6 : -2.1),
           q = 20 + ((i * 37) % 62),
@@ -4976,6 +5269,33 @@
   }
   const BRAG = ['trust me', 'I got this', 'refactoring...', 'almost done', 'tests? lol', 'shipping it'];
   let keyBoxes = [];
+  const USES = {
+    S: ['S', 'Spend', '1 month = 1 launch', '#3ee08f', '#14572f'],
+    B: ['B', 'Bookmark', 'Save this post', '#7cc4ff', '#1b4a7d'],
+  };
+  function keyFace(g, X, Y, wd, k, name, sub, c, dark, on) {
+    const px = retro(),
+      keys = !thumbs(),
+      h = 46,
+      l = keys ? 46 : 0,
+      m = X + l + (wd - l) / 2 - (keys ? 4 : 0);
+    g.fillStyle = dark;
+    box(g, X, Y + (on ? 5 : 2), wd, h, px ? 0 : 23);
+    g.globalAlpha = on ? 1 : 0.75;
+    g.fillStyle = c;
+    box(g, X, Y, wd, h, px ? 0 : 23);
+    g.globalAlpha = 1;
+    if (keys) {
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      box(g, X + 11, Y + 9, 30, 31, px ? 0 : 7);
+      g.fillStyle = '#fff';
+      box(g, X + 11, Y + 7, 30, 29, px ? 0 : 7);
+      say(g, px, k, X + 26, Y + 22, 18, 800, INK, { al: 'center' });
+    }
+    say(g, px, name, m, Y + 17, 16.5, 800, '#0a1a2a', { al: 'center', room: wd - l - 14 });
+    say(g, px, sub, m, Y + 33.5, 11, 700, '#12304a', { al: 'center', room: wd - l - 14 });
+  }
+  const keyPic = (wd, k, ...a) => note('k' + k + wd + !!a[4] + thumbs() + S, () => sheet(wd, 52, (g) => keyFace(g, 0, 0, wd, k, ...a)));
   function keyRow(w, b) {
     /* what you can use right now, with its key; a button by touch */
     const all = [];
@@ -4983,40 +5303,24 @@
       keyBoxes = [];
       return;
     }
-    if (w.mega?.k === 'seed') all.push(['S', 'Spend', '1 month = 1 launch', '#3ee08f', '#14572f', canSpend(w), spend]);
-    if (w.saved && w.mega?.k !== 'grass') all.push(['B', 'Bookmark', 'Save this post', '#7cc4ff', '#1b4a7d', canMark(w), pin]);
+    if (w.mega?.k === 'seed') all.push([...USES.S, canSpend(w), spend]);
+    if (w.saved && w.mega?.k !== 'grass') all.push([...USES.B, canMark(w), pin]);
     const px = retro(),
-      keys = !thumbs(),
       h = 46,
       wd = all.length > 1 ? 160 : 184,
       t = save.set.calm ? 0 : clock;
     let X = (W - all.length * (wd + 8) + 8) / 2;
     keyBoxes = all.map(([k, name, sub, c, dark, on, f]) => {
       const Y = VH - 66 + (on ? 0 : 3),
-        q = { x: X, y: Y, w: wd, h, f },
-        l = keys ? 46 : 0;
+        q = { x: X, y: Y, w: wd, h, f };
       if (on && k === 'B') {
         x.globalAlpha = 0.35 + 0.3 * Math.sin(t * 6);
         x.fillStyle = '#fff';
         box(x, X - 4, Y - 4, wd + 8, h + 11, px ? 0 : 27);
         x.globalAlpha = 1;
       }
-      x.fillStyle = dark;
-      box(x, X, Y + (on ? 5 : 2), wd, h, px ? 0 : 23);
-      x.globalAlpha = on ? 1 : 0.75;
-      x.fillStyle = c;
-      box(x, X, Y, wd, h, px ? 0 : 23);
-      x.globalAlpha = 1;
-      if (keys) {
-        x.fillStyle = 'rgba(0,0,0,.35)';
-        box(x, X + 11, Y + 9, 30, 31, px ? 0 : 7);
-        x.fillStyle = '#fff';
-        box(x, X + 11, Y + 7, 30, 29, px ? 0 : 7);
-        say(x, px, k, X + 26, Y + 22, 18, 800, INK, { al: 'center' });
-      }
-      const m = X + l + (wd - l) / 2 - (keys ? 4 : 0);
-      say(x, px, name, m, Y + 17, 16.5, 800, '#0a1a2a', { al: 'center', room: wd - l - 14 });
-      say(x, px, sub, m, Y + 33.5, 11, 700, '#12304a', { al: 'center', room: wd - l - 14 });
+      if (px) keyFace(x, X, Y, wd, k, name, sub, c, dark, on);
+      else x.drawImage(keyPic(wd, k, name, sub, c, dark, on), X, Y, wd, h + 6);
       X += wd + 8;
       return q;
     });
@@ -5035,6 +5339,7 @@
     poly(x, '#1b4a7d', a, y - 7, a + 16, y - 7, a + 16, y + 24, a + 8, y + 17, a, y + 24);
     poly(x, '#4a99e9', a + 1.5, y - 5.5, a + 14.5, y - 5.5, a + 14.5, y + 20.5, a + 8, y + 14.5, a + 1.5, y + 20.5);
   }
+  const nameSize = (d) => Math.min(64, (W - 24) / (d.name.length * 0.66));
   function megaFront(w, b, at) {
     /* the loud part: its name, then how much is left */
     const m = w.mega;
@@ -5047,7 +5352,7 @@
     if (s < 1.5 && !m.over && !(m.k === 'seed' && m.ate)) {
       const k = s < 0.14 ? (s / 0.14) * 1.25 : s < 0.24 ? 1.25 - (s - 0.14) * 2.5 : 1,
         y = VH * 0.33,
-        z = Math.min(64, (W - 24) / (d.name.length * 0.66));
+        z = nameSize(d);
       x.save();
       x.globalAlpha = Math.min(1, (1.5 - s) * 4);
       if (!save.set.calm && s < 0.5) rays(W / 2, y, 16, VH, `rgba(255,255,255,${(0.32 * (1 - s * 2)).toFixed(3)})`, s);
@@ -5090,16 +5395,28 @@
         x.translate(all / 2 + dx, y + h / 2);
         x.rotate(tilt);
         x.translate(-W / 2, -h / 2);
-        x.fillStyle = 'rgba(0,0,0,.4)';
-        box(x, 10, 4, W - 20, h, px ? 0 : 14);
-        x.fillStyle = '#fff';
-        box(x, 10, 0, W - 20, h, px ? 0 : 14);
-        avatar(x, 38, 24, 14, { c: SHADES[d.n % SHADES.length], n: d.n, face: /Bot|AI/.test(who) ? 'robot' : 'grin' });
-        say(x, px, who, 62, 15.5, 11.5, 800, INK);
-        x.fillStyle = INK;
-        box(x, W - 92, 5, 75, 21, px ? 0 : 10.5);
-        say(x, px, thumbs() ? 'Tap to ghost' : 'G to ghost', W - 54.5, 16, 9.6, 800, '#fff', { al: 'center' });
-        l.forEach((q, i) => say(x, px, q, 62, 33.5 + i * 15.5, 12, 400, INK, { room: W - 80 }));
+        const card = (g) =>
+          onto(g, () => {
+            x.fillStyle = 'rgba(0,0,0,.4)';
+            box(x, 10, 4, W - 20, h, px ? 0 : 14);
+            x.fillStyle = '#fff';
+            box(x, 10, 0, W - 20, h, px ? 0 : 14);
+            avatar(x, 38, 24, 14, { c: SHADES[d.n % SHADES.length], n: d.n, face: /Bot|AI/.test(who) ? 'robot' : 'grin' });
+            say(x, px, who, 62, 15.5, 11.5, 800, INK);
+            x.fillStyle = INK;
+            box(x, W - 92, 5, 75, 21, px ? 0 : 10.5);
+            say(x, px, thumbs() ? 'Tap to ghost' : 'G to ghost', W - 54.5, 16, 9.6, 800, '#fff', { al: 'center' });
+            l.forEach((q, i) => say(x, px, q, 62, 33.5 + i * 15.5, 12, 400, INK, { room: W - 80 }));
+          });
+        px
+          ? card(x)
+          : x.drawImage(
+              note('d' + who + msg + W + S, () => sheet(W, h + 6, card)),
+              0,
+              0,
+              W,
+              h + 6,
+            );
         x.restore();
         return { y, h };
       };
@@ -5129,11 +5446,13 @@
         ...(w.saved || w.mark ? [['bookmark', 1]] : []),
       ];
     for (const [k, v] of on.slice(0, 4)) {
-      x.save();
-      x.translate(a + 12, y);
-      x.scale(0.62, 0.62);
-      sign(x, k);
-      x.restore();
+      if (px) {
+        x.save();
+        x.translate(a + 12, y);
+        x.scale(0.62, 0.62);
+        sign(x, k);
+        x.restore();
+      } else x.drawImage(icon(k), a - 0.4, y - 12.4, 24.8, 24.8);
       if (v < 1) {
         x.strokeStyle = '#0b0c12';
         x.lineWidth = 2.6;
@@ -5146,12 +5465,16 @@
     if (w.combo >= 2) {
       const v = Math.max(0, (w.comboEnd - w.tick) / 270),
         t = `Combo x${w.combo}`;
-      x.font = fontOf(px, 800, 15);
-      const c = Math.ceil(x.measureText(t).width) + 26,
-        X = (W - c) / 2,
+      let c = 26;
+      if (px) {
+        x.font = fontOf(px, 800, 15);
+        c += Math.ceil(x.measureText(t).width);
+      } else for (const q of chunks(t)) c += inked(q, SOFT(25), 25, INK, 2).adv * 0.6;
+      const X = (W - c) / 2,
         Y = headH + (w.dm ? 90 : 9) + (w.mega ? 36 : 0);
       bar(X, Y, c, 26, '#ffd34d');
-      say(x, px, t, W / 2, Y + 13.5, 15, 800, INK, { al: 'center' });
+      if (px) say(x, px, t, W / 2, Y + 13.5, 15, 800, INK, { al: 'center' });
+      else spell(t, W / 2, Y + 13.5, SOFT(25), 25, INK, 0.6, false);
       x.fillStyle = '#dd2148';
       x.fillRect(X + 13, Y + 21.5, (c - 26) * v, 2.4);
     }
@@ -5210,8 +5533,11 @@
   }
   function tick(now) {
     requestAnimationFrame(tick);
-    const dt = Math.min(0.1, (now - then) / 1000 || 0);
+    const from = performance.now(),
+      raw = Math.max(0, Math.min(0.1, (now - then) / 1000 || 0)),
+      dt = even(raw);
     then = now;
+    if (state === 'play' && pace1.times.length < 4000) pace1.times.push(raw);
     if (state !== 'paused') clock += dt;
     shake = Math.max(0, shake - dt * 3);
     flash = Math.max(0, flash - dt);
@@ -5221,10 +5547,12 @@
       lean();
     }
     if (state === 'play' || state === 'fall' || state === 'over') {
-      acc += dt;
+      acc += Math.min(dt, 0.05);
       while (acc >= DT) {
         acc -= DT;
         if (state !== 'play') continue;
+        keep(world);
+        if (world.ghost) keep(world.ghost);
         step(world);
         if (finished(world)) {
           state = 'fall';
@@ -5277,7 +5605,9 @@
       }
       world.ev.length = 0;
     }
-    draw(dt);
+    if (world) between(world, state === 'play' ? Math.min(1, acc / DT) : 1, dt, () => draw(dt));
+    else draw(dt);
+    warm(world, from);
   }
 
   /* ---------- Your own scores ---------- */
@@ -5942,7 +6272,14 @@
   addEventListener('blur', () => {
     if (state === 'play') pause();
   });
-  addEventListener('resize', resize);
+  addEventListener('resize', () => {
+    menuBox = null;
+    if (side.matches) {
+      if (state === 'play' || state === 'count') pause();
+      return;
+    }
+    resize();
+  });
   resize();
   paint();
   usePic();

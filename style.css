@@ -707,6 +707,28 @@ input[type='text'] {
 .retro :is(button, .go, .card, .res, .purse, .face, input, #hint b, #shPic, #modes canvas, #modes i) {
   border-radius: 0;
 }
+#turn {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #turn {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-content: center;
+    gap: 6px;
+    text-align: center;
+    background: var(--bg);
+    color: #fff;
+  }
+  #turn b {
+    font-size: 22px;
+  }
+  #turn span {
+    color: var(--mute);
+  }
+}
 .retro #menu h1 {
   font-size: clamp(38px, 13vw, 60px);
   line-height: 1.08;
