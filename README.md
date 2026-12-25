@@ -1,10 +1,10 @@
 # Slopper: Overlord Rising
 
+[![A founder with a jetpack escapes the Slop Overlord up a tower of posts](preview.jpg)](https://slopper.fun)
+
 **An arcade climbing game about a timeline of AI slop.**
 
 You climb from post to post. The Slop Overlord climbs after you. Every post is somebody announcing that everything has changed.
-
-![A fight with the Coin Reaper on a wide screen](docs/play.png)
 
 ## Play
 
@@ -21,8 +21,8 @@ To host your own copy, put the files on any static host. Before you do, change t
 | Run | Left and right arrows, or A and D | Hold the left or right side of the screen |
 | Jump | Space (hold it to keep jumping) | Automatic |
 | Use your super | Q | Tap your character's button |
-| Save your spot, with a Bookmark | B | Tap **Bookmark** |
-| Spend Seed Round money | S | Tap **Spend** |
+| Save your spot, with a Bookmark | B | Tap **Save spot** |
+| Launch with Seed Round money | S | Tap **Launch** |
 | Pick a power card | 1, 2 or 3 | Tap the card |
 | Pause | P or Esc | Tap the pause button |
 
@@ -45,6 +45,8 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 
 ### The bosses
 
+![A fight with the Coin Reaper on a wide screen](docs/play.png)
+
 | Act | One of these two |
 |---|---|
 | I | The Reply King, or The Thought Leader |
@@ -56,14 +58,16 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 ## What's in the feed
 
 - **Posts** by about 40 invented personas, plus charts, polls, articles, ads and how-to threads with a punchline.
-- **Fake posts** that crumble when you land on them. A Community Note shows you which ones.
+- **Fake posts** that crumble when you land on them. They have no blue check, and a Community Note marks them all.
 - **Show more**, which opens the post and launches you.
 - **Reply guys** who shoot hot takes at you. Jump on them to ratio them.
 - **Two AI agents** who get engaged, marry and have children, told one post at a time as you climb.
 
 ### Actions
 
-Like, Repost and Quote launch you. Reply shoots back. Mute stops the Overlord, Block takes one hit, Delete clears bad posts, Follow gets you a helper and Trending doubles your points.
+Like, Repost and Quote launch you. Reply shoots back. Mute freezes the Overlord and the reply guys, so you can smash the frozen ones. Block takes one hit and sends it back. Delete drags fakes and reply guys into the trash. Follow gets you a helper, and Trending doubles your points.
+
+**Going viral:** three Likes or Reposts set off explosions everywhere.
 
 A **Bookmark** is rare. Save a post with it, and when you die you go back to that post in the same run.
 
@@ -78,9 +82,9 @@ A **Bookmark** is rare. Save a post with it, and when you die you go back to tha
 | Vibe Mode | Every post you touch turns into something: a trampoline, a rocket, a duck, a cow |
 | Touch Grass | A sunny meadow to bounce through, while the Overlord sneezes. Carry the pick-ups back |
 
-**Fusions.** Pick up a second power-up while the first is running and the two combine. There are 11 fusions, such as Hive Mind and Push to Prod.
+**Fusions.** Grab a second power-up while one is running. Both run at once, and points count double. There are 11 fusions, such as Hive Mind, Push to Prod and Merge Conflict.
 
-**Going viral.** Collect three Likes or Reposts.
+![The Hive Mind fusion, Touch Grass and the Push to Prod fusion on a phone](docs/power-ups.png)
 
 ## Modes
 
