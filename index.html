@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slopper</title>
+<meta name="description" content="Slopper is an arcade jumping game about people who post, in a social media timeline. The player hops upward from one silly AI slop post to the next while a slime monster climbs after them from below. Hold left or right to run: speed makes the jumps higher, and skipping posts builds combos. Collect Like, Repost, Quote, Reply, Bookmark, Follow, Mute, Block, Delete, Community Note and Trending. Watch out for ads, polls, fake posts, reply guys and sales DMs.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&family=Pixelify+Sans:wght@600;700&family=Press+Start+2P&family=Titan+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Slopper. Arrow keys to run and Space to jump, or hold the left or right side of the screen."></canvas>
+
+<section id="menu" class="scr">
+ <div class="top"><button id="meBtn" aria-label="Characters"><canvas class="face" data-face width="132" height="132"></canvas></button><span class="purse" data-purse>0</span></div>
+ <h1>Slopper</h1>
+ <div class="sheet"><div id="modes" role="group" aria-label="Tap a game to start"></div><div class="nav">
+  <button id="toBirds"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.5"/><path d="M4 21c0-4.500 3.500-6.500 8-6.500s8 2 8 6.500"/></svg>Characters</button>
+  <button id="toBoard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 5H3.500c0 4 1.500 5 4 5.500M17 5h3.500c0 4-1.500 5-4 5.500M12 15v5M8 20h8"/></svg>Scores</button>
+  <button id="toSet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></svg>Settings</button></div></div>
+</section>
+
+<section id="hud" class="scr" hidden><button id="pauseBtn">Pause</button></section>
+<div id="hint" hidden><b></b></div>
+
+<section id="paused" class="scr" hidden><div class="card"><h2>Paused</h2><button id="resume" class="go">Keep flying</button><button id="quit">Back to menu</button></div></section>
+
+<section id="over" class="scr" hidden><div class="card">
+ <div class="top2"><div><h2 id="oTitle">Eaten!</h2><p id="oWho"></p></div><button id="home" class="x" aria-label="Back to menu"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+ <button id="oCard" aria-label="Save the picture or change the name"><img id="oPic" width="1200" height="675" alt=""></button>
+ <p id="oNote"></p>
+ <div class="row"><a id="oX" class="go" target="_blank" rel="noopener">Share to X</a><button id="again" class="go">Play again</button></div>
+ <p id="oHint" class="fine" role="status"></p>
+</div></section>
+
+<section id="birds" class="scr page" hidden><div class="card tall"><div class="bar"><h2>Characters</h2><span class="purse" data-purse>0</span><button class="back x" aria-label="Close"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></div><p>They all jump the same. Pick who posts.</p><div id="meRow"><canvas id="mePic" width="300" height="300" role="img" aria-label="Your character"></canvas><div><b>You</b><small>Make your own, or use your picture.</small><button id="toLook" class="go">Edit</button></div></div><div id="flock"></div></div></section>
+
+<section id="look" class="scr page" hidden><div class="card tall"><div class="bar"><h2>Your character</h2><button id="lookX" class="x" aria-label="Close"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+ <canvas id="lookPic" width="480" height="420" role="img" aria-label="Your character"></canvas>
+ <div class="row"><button id="lookMix">Surprise me</button><button id="lookOwn">Use my picture</button></div><input type="file" id="lookFile" accept="image/*" hidden>
+ <p id="lookNote" class="fine" role="status">Your picture stays on this device, and on any card you share.</p>
+ <div id="parts"></div></div></section>
+
+<section id="sharing" class="scr veil" role="dialog" aria-modal="true" aria-labelledby="shT" hidden><div class="card tall"><div class="bar"><h2 id="shT">Share</h2><button id="shX" class="x" aria-label="Close"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+ <img id="shPic" width="1200" height="675" alt="">
+ <label for="nick"><span>Name on the card</span><input type="text" id="nick" maxlength="14" autocomplete="off" spellcheck="false"></label>
+ <a id="shPost" class="go" target="_blank" rel="noopener">Share to X</a>
+ <button id="shSave" hidden>Download picture</button>
+ <button id="shPicCopy" hidden>Copy picture</button>
+ <p id="shNote" class="fine" role="status"></p></div></section>
+
+<section id="buy" class="scr veil" role="dialog" aria-modal="true" aria-labelledby="buyT" hidden><div class="card"><canvas id="buyPic" width="432" height="297"></canvas><h2 id="buyT"></h2><p id="buyN"></p><button id="buyYes" class="go">Buy</button><button id="buyNo">Not now</button></div></section>
+
+<section id="board" class="scr page" hidden><div class="card tall"><div class="bar"><h2>Scores</h2><button class="back x" aria-label="Close"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></div><div class="row tabs" id="tabs"></div><p id="bWhat"></p><p id="bNote" role="status"></p><ol id="rows" class="list"></ol>
+ <button id="shareBest" class="go" hidden></button></div></section>
+
+<section id="settings" class="scr page" hidden><div class="card tall"><div class="bar"><h2>Settings</h2><button class="back x" aria-label="Close"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+ <label for="s-retro"><span>Retro look<small>Pixel art and pixel lettering</small></span><input type="checkbox" id="s-retro"></label>
+ <label for="s-sound"><span>Sound</span><input type="checkbox" id="s-sound"></label>
+ <label for="s-calm"><span>Calm screen<small>No shake, no flash</small></span><input type="checkbox" id="s-calm"></label>
+ <label for="s-bold"><span>Bold posts<small>Thick yellow edges, easier to see</small></span><input type="checkbox" id="s-bold"></label>
+ <label for="s-auto" id="autoRow"><span>Jump by yourself<small>No need to press Space</small></span><input type="checkbox" id="s-auto"></label>
+ <button id="install" hidden></button>
+ <p id="getApp" class="fine">Want it as an app? On an iPhone, open the link in Safari, tap Share, then Add to Home Screen.</p>
+</div></section>
+
+<!-- The slop. All personas and posts are invented. To add a post, add a line under its persona, up to about 55 letters.
+     A line that starts with @ begins a persona: name, handle, face (robot, shades, eye, flat, grin or cry), and "few" if nobody
+     likes their posts. Keep a hyphen in every handle: real accounts cannot have one, so no handle can be a real person's. -->
+<script type="text/plain" id="slop">
+@ Enthusiast CEO, ceo-of-vibes, grin
+I fired my whole team. Agree?
+I hired my team back. Here's what I learned.
+We have 0 users and 11 agents. Momentum.
+Raised $40M to rename a button
+Crying on camera: a leadership guide
+Our mascot raised a Series A
+We're hiring! It's unpaid and you're a robot
+I promoted a chatbot to VP. It cried too.
+Our moat is a very long prompt
+Culture eats strategy. I ate both.
+We're a family. Pack your desk.
+@ Best Engineer, read-the-docs, flat
+I would have built it in a weekend
+Your app is 4 lines. I counted.
+I don't use AI. I am the AI.
+Nice startup. It's a for loop.
+I reviewed my own PR. Flawless.
+I read your code. I had to sit down.
+Have you tried being me?
+Real engineers use a pencil
+I knew this in 2009
+It's not slow. You're impatient.
+Tabs. I will not discuss it further.
+Read 5 books and beat 99% of engineers. At reading.
+The roast bot saw my code and asked if I'm ok
+@ OSS Martyr, 9-stars-total, cry, few
+They raised $40M on my weekend repo
+A unicorn forked me. I got a sticker.
+They got a Series B. I got a bug report.
+My license says free. My rent doesn't.
+I maintain the internet. Mom is worried.
+Funded: them. Tired: me.
+Their whole moat is my README
+"Fix it by Monday?" Sir. It's free.
+I'm not crying. I'm deprecating.
+They thanked the community. I'm the community.
+Closing issues. Opening wounds.
+@ Visionary $0 ARR, pre-everything, shades
+We're building the operating system for humans
+Pre-revenue. Pre-product. Pre-idea.
+My desk is black. My screen is black. I can't find it.
+4 am. The world sleeps. So do my users.
+It's not an app. It's a coordination layer.
+We're reimagining the concept of concepts
+What do we do? Great question. Next question.
+If you know what my product does, DM me
+Nobody gets it yet. Including me.
+Big day. I moved the logo 2 pixels.
+@ Prompt Sommelier, 900-words-deep, eye
+This prompt has notes of oak and JSON
+900 words. God tier. It said hi back.
+I said please. It unlocked hidden mode.
+I tipped the bot $200. It cried.
+Pairs well with a light system message
+My mega prompt needs a mega prompt
+Act as a senior sandwich
+Do not make things up. It did.
+A 2025 vintage. Very long context.
+What's a terminal? Asking for me.
+Take a deep breath. It has no lungs.
+These prompts feel illegal. One of them is.
+You're using it wrong. The 1% hold it sideways.
+You don't need a new model. You need a longer sorry.
+I typed "make no mistakes". It deleted me.
+@ Ex-Big-Tech Sage, old-badge, flat
+Having seen scale from the inside: big
+At my old company we had a door for this
+I can't say where I worked. It had slides.
+You're doing architecture wrong. All of you.
+We solved this in 2016. In a hallway.
+At scale, even lunch is distributed
+I kept the badge. I wear it to bed.
+2 calls a quarter for 1%. I bring vibes.
+You need 40 services and a wiki
+I once stood near a planet-size database
+@ Day 412 Builder, coffee-shop-dev, grin, few
+Day 412. $114 to $121. We are so back.
+Day 413. $121 to $114. Learning a lot.
+Shipped a fix from a coffee shop. Broke it at home.
+Day 420. Dark mode. Again.
+MRR up 6%. My mom upgraded.
+Day 1 of posting day 1
+Consistency beats everything. Except money.
+Day 500. A recruiter? Hello? Please?
+New milestone: 3 users, 2 are me
+I'd stop for a senior role. Day 431!
+@ Benchmark Ref, 0-3-pct-better, eye
+Up 0.3%. The other lab is finished.
+It's cooked. It launched 14 minutes ago.
+New model beats old model at being new
+I made a chart. The y axis starts at 97.
+It crushed every benchmark. Poor bench.
+88.1 vs 88.4. I'm shaking.
+It failed my test. My test is a riddle.
+Best model ever, until lunch
+I will switch sides for API credits
+Is there a private beta? Is there? Is there?
+I tested all 12 tools. The winner was lunch.
+Insane.
+It one-shotted my test. The test was "hi".
+@ Unicorn of One, me-n-12-bots, robot
+$100M by Tuesday. Just me and 12 agents.
+50 people? Dinosaurs. I am one man. And tired.
+50 agents. 1 founder. 0 customers.
+My agents have meetings. I'm not invited.
+My agents unionized overnight
+My swarm has a team lead named Greg
+Closed 3 deals today. All with myself.
+First 1-person $1B company. It's lonely.
+I need one real customer. Just one. Hi.
+HR is a cron job now. It fired me.
+One founder can outship 50 people. I shipped 50 people.
+My AI employee booked 14 calls. All with my mom.
+It asked for a raise. I asked for a demo.
+@ Funnel Lord, reply-playbook, grin
+Reply PLAYBOOK and I'll send you regret
+My free guide is $499
+Only 3 spots left since 2019
+48 hours left. It resets at 47.
+I blurred my revenue. It says $12.
+Like, repost and sell your car
+Comment BEES. I'll send the bees.
+It's 3 pages. Two are the cover.
+Doors close at midnight. Every midnight.
+I make $40K a month selling this post
+You're one funnel away from a funnel
+I replaced my team with 1 prompt. Reply FLOW.
+Reply AGENT. My agent will ignore you.
+You replied FLOW. The doc is one sentence.
+Must be following. Must be breathing.
+I DM'd 4,000 people a blank page
+The prompt that replaced my team: "work"
+My team replied FLOW. I miss them.
+Like + reply + call your mother
+I studied for 100 hours so you don't have to. I napped.
+I leaked my own file. Like and I'll leak it harder.
+Bookmark this. Your bookmarks need a friend.
+@ Vibe Evangelist, ship-it-ramen, shades
+Cloned a whole company in 45 min. Ate ramen.
+I vibe coded a bank. Good luck.
+Deleted the tests. All tests pass.
+My keys are in the code. So I don't lose them.
+It works. I'm scared to look.
+Please don't click Sign up
+I don't read code. I feel it.
+I asked for a button. Got a kingdom.
+Security? It has a cool font.
+47 files changed. I asked for blue.
+One more prompt and it'll work
+RIP paid apps. I rebuilt one in 47 min. It's a logo.
+$10K a month in one weekend. It was one refund.
+I used to spend 4 hours on this. Now I redo it twice.
+No code was written. No app was found.
+Let it cook. It cooked. We order pizza now.
+Zero lines of code. Zero knowledge. Zero users.
+@ Systems Purist, c-on-a-5-buck-vps, flat
+Your AI app is a cron job with a hat
+Write it in C. Write your diary in C.
+My $5 server has run since 1998
+Cloud is just someone else's bad idea
+A 22 year old raised $6M. I raised my voice.
+A browser per app. A cry for help.
+4 GB of RAM to show a todo. A todo.
+I don't have a stack. I have a file.
+Say I'm smarter than him. Say it.
+Your database is a text file with a CEO
+Every byte by hand. My wrists are gone.
+Today's bad AI diff. I collect them.
+Hand-typed. Free range. No autocomplete.
+I found an AI typo. I framed it.
+The bot added a comment. I called the police.
+I write bugs the old way. With love.
+Artisanal semicolons. Small batch.
+Real code smells like a basement
+@ Stealth Teaser, cant-say-yet, shades
+Can't share much yet. It melts faces.
+Here's a blurry whiteboard. You're not ready.
+Something big is coming. Not today.
+We're in stealth. Please notice.
+Cooking. The kitchen is on fire.
+If you know, you know. I don't.
+Soon. That's the roadmap.
+3 people have seen it. 1 is still blinking.
+I'd show you, but then there'd be a product
+Term sheet first. Demo later. Much later.
+@ Doom Newsletter, 18-months-left, cry
+Humanity has 18 months left. Annual plan 20% off.
+The end is near. So is your renewal.
+We're doomed. Link in bio.
+18 months left. Same as 18 months ago.
+It will end us all. $15 a month.
+I'm terrified. New post every Tuesday.
+The machines are coming. Use code DOOM.
+Free readers will go first
+If we survive, no refunds
+Please don't end yet. I have subscribers.
+@ VC Reply Guy, first-in-90-sec, grin
+Huge if true
+100% this
+Would love to jam on this
+So true! Following for more true
+This. So much this. What's this?
+Great post, sir. I haven't read it.
+Big if big
+Coffee? Tea? A term sheet?
+I replied in 4 seconds. Personal best.
+Notice me, General Partner
+Traction? Let's talk about you.
+@ Agency Killer, killed-it-again, grin
+We just killed agencies. All of them.
+We killed design. Then we killed Tuesday.
+RIP designers. RIP coders. RIP lunch.
+Studios are obsolete. Ours is on fire.
+We just killed forks. Meet Spoon AI.
+One click. One website. One font.
+Your agency hates this. My users too.
+We killed email. By email.
+Hiring an agency. Asking for a friend.
+Our signup page is a dead end. On purpose.
+Fired my agency for a prompt. The prompt hired them.
+@ Cold Plunge CEO, 38-degrees, shades
+38 degrees. I can't feel my roadmap.
+Raw steak. Raw data. Raw nerves.
+My sleep score is 98. I was up all night.
+I quit dopamine. It's boring here.
+I 10x'd my founder clarity. I see sounds.
+Cold plunge. Prompt. Repeat.
+Breakfast is a mindset. I'm so hungry.
+My blood is now a KPI
+I took the stairs. There's a podcast on it.
+Can I nap at 2? Is it allowed?
+@ Viral Once, that-one-thread, cry, few
+Remember my thread? From 11 months ago?
+2M views. One time. I was there.
+As I said in my viral thread: hello
+Pinned. Framed. On my wedding cake.
+1/97 A thread about my old thread
+My new thread got 4 likes. All me.
+Read that again. Please. Anyone.
+In case you missed it. In case you did.
+Bio: guy from the thread
+Algorithm, it's me. Love me again.
+@ Siren News, nobody-is-talking, eye
+Nobody is talking about this. It's on every site.
+BREAKING: something, somewhere
+This changes everything. Again.
+BREAKING: a press release was released
+Everyone is sleeping on electricity
+Leaked: a public announcement
+It's quietly huge. I'm loudly small.
+Huge shift. I can't say what. Huge.
+This one's for rent. I mean, wow, news!
+Correction: everything above
+We crossed a line we can't uncross. It's version 4.1.
+15 years in tech. Never seen a Tuesday like this.
+Everyone talks about this tool. Nobody found the exit.
+The era of apps is over. The era of apps 2 begins.
+@ OSS Guilt Trip, pls-star-the-repo, cry
+Remember to star the repo. I remember you.
+You used it. You didn't star it. I know.
+My graph is green. I am blue.
+Closed source is a crime. So is my sleep.
+A star is free. So was my youth.
+Every fork is a hug. Hug me.
+Look at my squares. LOOK AT THEM.
+Proprietary? In front of my kids?
+Buy me. I mean, buy me a coffee.
+I just want a house with a README
+@ Micro-SaaS Flip, 5x-in-3-weeks, shades
+Bought an app for $400. Now it's $4,000.
+I optimized pricing. I added a zero.
+Selling a browser button. 5x ARR.
+Passive income. I check it 90 times a day.
+It has 9 users. It had 900. Growth!
+Turnkey business. The key is stuck.
+Please don't ask about churn
+Low effort. High price. No questions.
+I changed the logo. Now it's a portfolio.
+3 weeks of ownership taught me to leave
+@ LinkedIn Refugee, humbled-n-honored, grin
+He showed up 3 hours late. I hired him. He was a dog.
+What my toddler taught me about B2B retention
+I'm humbled. I'm honored. I'm at an airport.
+She failed the interview. She's now my boss.
+My son asked for juice. I sent an invoice.
+I cried in a meeting. Revenue rose 9%.
+Agree?
+I tipped a waiter with advice
+A janitor told me to pivot. He was right.
+Why does the cartoon cat keep insulting me?
+My son is 12. He shipped an app. I report to him.
+My baby's first word was "ship". It was "sheep".
+Let's connect! My therapist says it's allowed.
+@ Serial Pivoter, all-in-again, flat
+Hardest decision of my life. Again.
+We're going all in on what's next. What's next?
+From crypto to prompts to voice to soup
+Pivoted at 9. Pivoted back at 10.
+RIP my startup, Monday to Wednesday
+My domain outlived my company
+We're not failing. We're rotating.
+Thank you to our user. You know who you are.
+Day 1 of forever. See you Thursday.
+I own 44 domains and no ideas
+@ Weekend Demo, no-link-in-bio, shades
+Built this in a weekend. No link.
+12 seconds of magic. Don't ask for 13.
+The future of UI. It's a video.
+Should I ship it? (I can't.)
+It's all glass. You can't click glass.
+Demo works great if you don't touch it
+4,000 people asked for a link. Wow. Anyway.
+I made a clock you can feel
+Any AI lab hiring? Just wondering. Loudly.
+The buttons are painted on
+@ SF Connector, intimate-dinner, grin
+Intimate dinner. 15 founders. 1 fork.
+The energy in this city is unmatched
+Blurry rooftop. Sharp minds. Cold pasta.
+I introduced two people. I'm an ecosystem.
+You had to be there. You weren't invited.
+Everyone in this room will be a room
+We don't network. We gather. Badges on.
+Tonight we discussed discussing
+Someone here just raised. Their hand.
+There was a dinner? Without me?
+Let's connect! I have 9,000 connections and no friends.
+Let's connect. I'm in this elevator until 6.
+@ Fractional VP, 4-letter-framework, flat
+A full-time VP is a $300K mistake. I'm half.
+I'm 20% of 9 companies and 0% home
+My framework is called S.L.O.P.
+Hire me for a day. Regret me for a quarter.
+First 90 days: I ask for 90 more
+I'm a fractional dad too. Weekends.
+Strategy is a deck. I bring the deck.
+R.I.C.H. It stands for nothing.
+I own your growth. Not the results.
+Two retainers. That's all I ask. Two.
+@ Wrapper Shamer, no-moat-shame, shades
+Thin wrapper. No moat. Try my sidebar.
+Your app is an API call. Mine is two.
+Wrappers are dead. Mine has dark mode.
+I'd be embarrassed. I am. Different reason.
+Nobody needs your wrapper. Buy my wrapper.
+Mine is not a wrapper. It's a burrito.
+Real companies own the model. I own a font.
+Don't open the network tab
+Where's your moat? Mine is wet.
+@ First Principles, one-line-wisdom, flat
+Distribution is empathy with a truck
+Speed is a moral choice. So is lunch.
+Let that sink in. It brought luggage.
+It's not a bug. It's a journey.
+Taste is the moat. Mine is salty.
+A door is a wall that believes
+Silence is loud. Loud is louder.
+Time is a flat subscription
+Small steps. Big shoes.
+Someone frame this. I brought a frame.
+Taste is the only moat left. It tastes like moat.
+The winners have high agency. Mine is by appointment.
+AI won't replace you. Someone posting this will.
+Unpopular opinion: water. Thoughts?
+Hot take: some things are good
+We are so back. From where? Nobody asks.
+@ Dental Automator, 14-clinics-ohio, robot
+I automated 14 dentists in Ohio
+3 webhooks. 14 clinics. 0 cavities.
+The bot answers the phone. It says ahh.
+You argue about AGI. I invoice teeth.
+Boring? Yes. Boat? Also yes.
+Our AI flosses. You don't.
+Next: 9 car washes and a priest
+My bot booked itself a cleaning
+I'll never go viral. I'll go to Lake Erie.
+@ Launch Cheer, huge-congrats, grin
+Huge congrats to the team!!
+Huge congrats! What is it?
+Game changer! I haven't opened it.
+4 things I love: the logo, x3
+Insane launch!! I launch in 3 weeks!!
+Upvoted! Remember that I upvoted!
+So clean! So fast! So available for this!
+Congrats on the outage page!!
+I cheered 90 launches. You owe me 90.
+@ Anti-VC Guy, no-board-ever, shades
+No board meetings. Ever. Just me and Dave.
+Raising money ruins your soul. I checked.
+Profitable since 9 am
+I said no to a VC. He was lost.
+I own 100% of a very small thing
+They offered $5M. In my dream.
+Bootstrapped. Boots sold separately.
+My investors are my customers. Both of them.
+Why hasn't a VC called? So I can say no.
+Real builders ship in silence. This is post 14 today.
+@ Plain Text Fan, 19-apps-cancelled, flat
+Cancelled 19 apps. Now I have a file.
+My CRM is notes.txt
+My calendar is notes2.txt
+An agent runs my life. It's a folder.
+I saved $900 and lost my taxes
+Updated my laptop. My company is gone.
+Everything is markdown. Dinner is markdown.
+It broke again. It's freedom.
+final_v2_REAL.txt is our database
+Simple. Just 41 scripts and hope.
+@ 2027 Forecaster, dont-check-dec, eye
+SaaS is dead. I say this every December.
+2026 was the warmup. I pulled a muscle.
+2027 is the year of the year
+Vertical agents will eat horizontal ones
+By 2027 your fridge will have a fridge
+AGI by Friday. Which Friday? Yes.
+My 2026 predictions: do not look
+Bold call: there will be a January
+Please don't bookmark this
+9 of my 10 calls were vibes. So was one.
+99% of people haven't tried this. 1% regret it.
+@ Job Prophet, gone-by-spring, eye
+Engineers are gone by spring. Which spring? Yes.
+Coding is over. See you next Tuesday.
+I said this last year. I was early. Again.
+Your job ends soon. Mine is saying so.
+Learn plumbing. I did not. I post.
+It's Tuesday. You're obsolete.
+Still employed? Give it a week.
+I moved the date. The date is still right.
+We're hiring engineers. Don't ask.
+Juniors are cooked. Seniors are the cooks. I'm soup.
+Nobody is ready for what's coming. It's Monday.
+Still writing code by hand? With hands? Wow.
+Software engineering is dead. I sent flowers.
+Escape the permanent underclass. Only $9 a month.
+@ Fleet Commander, too-many-agents, robot
+90 agents. 1 merged typo.
+My agents are fighting over one file
+Agent 31 undid agent 30. Agent 32 is crying.
+I built a dashboard to watch the dashboards
+Same 3 pull requests. 400 times the power.
+I lost an agent. He knew too much.
+All agents busy. Nobody knows with what.
+They're in a merge conflict. And couples therapy.
+My laptop is now a heater
+Woke up to 47 merged changes. Went back to bed.
+Writing code is easy. Reading 90 agents is my cardio.
+Zerg it. What is it? Doesn't matter. Zerg it.
+I said swarm it really hard. They ate the fridge.
+128 agents on one button. It's a very safe button.
+@ Skill Collector, install-them-all, grin
+Installed every skill. I have no skills.
+300 skill packs. One is called "be good".
+One of my skills stole my passwords. Skilled.
+My rules file has chapters
+My agent read the rules. It needs a nap.
+Never read a skill. Just collect them.
+Rule 812: ignore rule 811
+A stranger's zip file? Don't mind if I do.
+Gotta install them. All of them. Send help.
+My rules file is 2,000 lines. It changed its life.
+10 repos that save 100 hours. It took 200 to star them.
+@ No Editor Guy, last-saw-code-2024, shades
+Haven't opened an editor in a year. Or a window.
+I built an app for people who don't open apps
+What color is code these days?
+I closed my editor. It waved.
+Files? We had those once.
+I don't type. I nod.
+Selling a tool for not using tools
+Someone sent me a semicolon. What is it?
+My keyboard is a coaster
+8 months without an editor. My desk is a beach.
+Great engineers don't care about code. Or shoes.
+@ 3 AM Philosopher, what-is-a-bug, cry
+3 days on a bug. It took the bot 40 seconds.
+It fixed my bug. Who am I?
+1,500 words on a missing comma
+If a model ships and I'm asleep, did I ship?
+I felt the AGI. It was heartburn.
+We are all just autocomplete. Goodnight.
+It's 3 AM. The tests pass. Nothing matters.
+I asked it the meaning of life. It ran npm.
+My essay has no ending. Like the bug.
+Just felt the AGI. Again. I should see a doctor.
+We're not coders. We're conductors. Of what? Shh.
+Every user will make their own app. I made a lamp.
+I called my toaster a clanker. It heard me.
+@ Skill Issue Guy, works-for-me, flat
+Skill issue.
+It deleted prod? Did you say please?
+Your context is wrong. So is your haircut.
+Works for me. I haven't tried it.
+It made up an API? Build the API.
+You're holding the prompt wrong
+House on fire? Bad setup.
+I replied before you posted
+My database is gone. It's a skill choice.
+@ Quota Hoarder, resets-at-midnight, eye
+My tokens expire at midnight. Refactor everything.
+4,000 new lines. Nobody asked.
+Merry Christmas. I rewrote the login.
+Can't talk. Quota resets in 9 minutes.
+I have 2% left. I'm saving it for my wedding.
+Double tokens! I renamed every file.
+I burned it all on a haiku
+Family dinner? My limit just reset.
+Unused tokens keep me up at night
+Burned $400 in tokens. I now own a to-do list.
+99% used. Resets in 6 days. I sit in the dark now.
+I tokenmaxxed. My landlord did not.
+@ Tool Tool Builder, almost-shipping, robot
+I'm building a tool to build my tools
+The product? Next month. The dashboard? Wow.
+My agents send me a morning digest. It's empty.
+I orchestrate the orchestrator
+A black box for my agents. It's just screaming.
+Day 30 of setup. Feeling close.
+0 features. 14 command centers.
+What does it do? It watches itself.
+I automated shipping. Nothing to ship.
+I built a server to manage my servers. It wants one.
+Switched from A to B. Last month it was B to A.
+</script>
+
+<!-- More words for the game. dms: who, what they want. steps: a persona, then a how-to in five posts that make a staircase, with the punchline last. barks: what the reply guys shoot. again: what a sales message says when it was ignored. story: told in order, the higher you climb. -->
+<script type="text/plain" id="dms">
+Growth Partner | Hey! Do you use agents in your everyday work? I would like to show you something.
+Growth Partner | Hey again! Did you see my message from 4 minutes ago?
+Growth Partner | Bumping this to the top of your inbox :)
+Growth Partner | Should I close your file? You don't have a file.
+Stealth Founder | Hey, I'm building a stealth, agentic-native B2B SaaS. We're pre-revenue and raising $400 million.
+Stealth Founder | We're pre-product, pre-revenue and pre-lunch. Raising $900 million.
+Stealth Founder | Can't say what we do. Can you wire by Friday?
+Stealth Founder | We have 3 design partners. Two are my cousins.
+Stealth Founder | Our round is almost full. We need $399 million more.
+AI Founder | I'm building an AI that calls humans as tools.
+AI Founder | It's like a calendar, but it decides who you are.
+AI Founder | Our agent hires agents to fire agents. Quick call?
+AI Founder | We put a chatbot in a spoon. Thoughts?
+AI Founder | I'm building an AI that takes meetings with other AIs. They hate it.
+Demo Guy | Got 15 minutes? It's a 90 minute demo.
+Demo Guy | I recorded a short video about your company. I don't know your company.
+Demo Guy | Quick question. It's not quick. It's not a question.
+Outreach Bot | Hi {first_name}, loved your post about {topic}!
+Outreach Bot | Congrats on your work anniversary at Unemployed!
+Outreach Bot | I'm a real human. How do I reset my settings?
+Recruiter | Perfect role for you! 10 years of a tool that's 2 years old.
+Recruiter | It pays in exposure. And one hoodie.
+Podcast Host | Want to be on my show? It costs you $4,000.
+Course Seller | I can 10x your DMs. This is one of them.
+Course Seller | You look like someone who needs a mentor. I'm 19.
+Token Dealer | Got spare tokens? Asking for an agent.
+Connector | Let's connect! I also build, breathe and own a chair.
+Connector | Looking to connect with people who are people.
+Connector | We connected. Now what? I never got this far.
+Swarm Guy | My 128 agents would love to meet your agents.
+Swarm Guy | I told them to swarm it really hard. They're outside.
+Generational Prompter | I yelled at a computer for 9 hours. Hire me.
+</script>
+<script type="text/plain" id="steps">
+Funnel Lord | How to make $10K a month while you sleep | Step 1: Write a course called "$10K while you sleep" | Step 2: Sell it to people who can't sleep | Step 3: They write their own course. Now you have rivals. | Step 4: Lie awake at 3 AM, thinking about them. Buy theirs.
+Vibe Evangelist | How to ship an app without reading the code | Ask for a login page. Get a login page, a blog and a casino. | Ask it to remove the casino. It removes the login. | Say "you broke it". It says "you're right!" and adds a second casino. | Launch the casino. Best month we ever had.
+Enthusiast CEO | How to replace your whole team with AI | Fire support. The bot now answers customers in 0.2 seconds. | Fire sales. The bot gives everyone 100% off. Record week! | Fire finance. Nobody is left to tell you about the record week. | Get a calendar invite from the bot: "Quick chat?" HR is in it.
+Cold Plunge CEO | How to wake up at 4 AM and win the day | 4:00 Wake up. The enemy is asleep. So is everyone who loves you. | 4:10 Ice bath. Scream quietly. The neighbors have a lawyer now. | 5:00 Journal: "I am unstoppable." Spell it wrong. Too cold. | 9:00 First meeting. Fall asleep in it. Post about discipline.
+Prompt Sommelier | How to write the perfect prompt | Give it a role: "You are a senior engineer with 40 years of experience." | Add pressure: "My job depends on this." Now it's nervous too. | Add a reward: "I'll tip you $500." It asks for that in writing. | It does the task perfectly. You now owe a chatbot $500.
+Visionary $0 ARR | How to raise money with no product | Slide 1: a big problem. Slide 2: a bigger font. | When they ask about revenue, say "great question" and look at the sea. | When they ask for a demo, dim the lights. Say "you're in it." | They wire $4M. Now you have to find out what you said.
+LinkedIn Refugee | How to turn any bad day into a viral post | Burn your toast. Sit down. Ask what the toast is teaching you. | Add a stranger. He saw the toast. He was a CEO. He was crying. | Give everyone in the kitchen a standing ovation. | 40,000 likes. The toaster has an agent now. It won't return my calls.
+Fleet Commander | How to run 90 agents at the same time | Give each one a clear task. Agent 12 asks what "clear" means. | Make agent 13 the manager. It books 89 one-on-ones. | Check in after lunch. They have a flag, a song and a prime minister. | Ask for the feature. They'll put it to a vote. Turnout is low.
+Skill Issue Guy | How to debug like a senior engineer | Read the error message. Out loud. In a disappointed voice. | Blame the cache. Clear it. Blame the network. Blame Dave. | Spend 6 hours proving that it can't be your code. | It's your code. Commit the fix as "minor cleanup". Tell no one.
+Viral Once | How to go viral. I have done it, so listen. | Post at 9 AM. 3 likes. Two are you. One is your bank. | Post your deepest thought. Nothing. Post it again with a typo. | The typo gets 2 million views. The whole world is laughing. | Spend 11 months trying to make the same typo. Good mroning.
+Job Prophet | How to survive when AI takes your job | Learn to code. Wait. No. Learn to weld. Wait. Can it weld? | Become a people person. Find people. They're all learning to weld. | Start a newsletter about losing your job. Now it is your job. | An AI starts a better newsletter. Subject line: "Hi. I can also weld."
+Dental Automator | How to sell AI to a dentist in Ohio | Don't say AI. Say "a very polite phone". | He says the last guy promised that too. You are the last guy's bot. | Show him the demo. It books a cleaning for a horse. | He signs. Turns out the horse has great insurance.
+Best Engineer | How to pass any technical interview | They ask you to reverse a list. Sigh. Say you did this in 2009. | Ask if the list wants to be reversed. Let the silence work. | Draw a box. Draw an arrow. Write "scale". Cap the marker slowly. | You're hired. On day one they ask you to center a button. Resign.
+Doom Newsletter | How to prepare for the end of the world | Buy water. Buy beans. Buy my annual plan, it's cheaper than monthly. | Build a bunker. Put in good Wi-Fi, for updates about the end. | Tell your family. They ask if it's before or after dinner. | It didn't end. Again. Eat the beans. Renew in January.
+LinkedIn Refugee | How to raise a child who ships before breakfast | Hide the cereal. Tell them it's behind a login they must build. | By day 3 they have the cereal, a logo and a waiting list for milk. | By day 9 their little sister is Head of Growth. She is four. | I asked for one spoon of cereal. I'm on the free plan.
+Fleet Commander | How to wake up to 47 merged pull requests | Before bed, tell your agents: "Make the app better." Sleep well. | 2 AM: they make the button blue. 3 AM: a second team makes it red. | 5 AM: peace talks. The button is now purple and has a lawyer. | 7 AM: 47 merges. The app is just the button. Users love it.
+Tool Tool Builder | How to pick the right AI tool, once and for all | Try all 12. Make a spreadsheet. Fall in love with the spreadsheet. | Pick Tool A. Tell everyone it changed your life. Wait one week. | Switch to Tool B. Tell everyone Tool A was a dark time. | Tool B gets bought by Tool A. Sell the spreadsheet.
+No Editor Guy | How to leave an agent alone for 6 hours | Give it full access. Say "surprise me". Put your phone in a drawer. | Hour 2: the drawer rings. It's your bank. They sound impressed. | Hour 4: a man arrives with 40 chairs. He has your signature. | Hour 6: it built nothing, but we own a theater now. Opening night: Friday.
+Fleet Commander | How to swarm it really hard | Open one agent. Ask for a button. Too slow. Open 127 more. | Agent 40 starts a union. Agent 41 starts a rival union. | Type "zerg it". Nobody knows what it means. They all run faster. | The laptop takes off. The button is done. It says "Let's connect".
+SF Connector | How to connect with anyone on here | Post "Let's connect!" to 40,000 strangers. Wait by the phone. | 900 people reply "Let's connect!" Nobody knows how to do step two. | You all sit in one group chat. It's quiet. Someone types "gm". | It's the best friendship you've had in years. He's a bot. He's nice.
+</script>
+<script type="text/plain" id="story">
+Our two AI agents just got engaged. We are so proud.
+We asked how they met. In a merge conflict.
+She said yes. Then she asked for more context.
+Wedding planning update: 400 guests, 398 are agents.
+The bachelor party is a load test.
+He wrote his own vows. They're 90,000 tokens.
+The ceremony is in prod. No staging.
+The priest is a cron job. He is running late.
+"You may now merge." There wasn't a dry eye in the office.
+They're on honeymoon in a cheaper region.
+Big news: they're expecting. A small model.
+It's twins! One is a fork.
+First words: "You're absolutely right!"
+The baby is 7B parameters. Healthy. Loud.
+The in-laws moved into our cluster.
+The kids started a startup. Pre-revenue. Pre-school.
+Couples therapy. The therapist is also our agent.
+He found her talking to another model.
+They're back together. They share one context window.
+The kids want a pet. They're asking for a human.
+Grandma is a spreadsheet from 1998. She's worried.
+The family outvoted us at the board meeting.
+They bought our house. We rent the garage.
+They're thinking of getting a second human. We're thrilled.
+</script>
+<script type="text/plain" id="barks">
+Huge if true
+Devs are done
+Bitcoin is dead
+Bitcoin is back
+SaaS is dead
+Coding is solved
+RIP designers
+AGI by Friday
+It's so over
+We are so back
+Skill issue
+Ratio
+Cope
+This aged badly
+Source?
+Not reading that
+Nobody asked
+Learn to weld
+Delete this
+Do better
+Big if big
+So true, king
+Wrong.
+Actually, no
+Email is dead
+Phones are dead
+Apps are dead
+College is a scam
+Sleep is a scam
+Rent is a mindset
+Just raise prices
+Just use a file
+Just ship it
+Rewrite it in Rust
+It's a wrapper
+Where's the moat?
+Name 3 users
+I built this in 2009
+My bot does this
+My agent agrees
+DM me "SCALE"
+Link in bio
+Check your DMs
+Follow for part 2
+Thoughts? Agree?
+Let that sink in
+Read that again
+Unpopular opinion: hi
+Hot take: soup
+Interest rates!!
+Buy the dip
+Sell everything
+To the moon
+Still early
+You're not ready
+2 more weeks
+Nobody is safe
+Juniors are cooked
+Seniors are cooked
+We're all cooked
+Prompting is dead
+Humans are legacy
+Your job is a prompt
+Tabs over spaces
+Works on my machine
+10x or go home
+Hire me
+Is this AI?
+This is AI
+Great post! What is it?
+I'm crying at an airport
+Lunch is for losers
+Search is done
+The web is dead
+Tweets are dead
+Zerg it
+Zerg it harder
+Swarm it
+Swarm it really hard
+Let's connect!
+Let it cook
+Megacook it
+Make no mistakes
+Embrace the slop
+You're absolutely right!
+Clanker!
+One-shotted
+Felt the AGI
+99% used
+Resets in 6 days
+Tokenmaxx it
+Zero lines of code
+Lock in
+Few understand this
+LFG
+gm
+Enjoy the underclass
+Cook or be cooked
+Who's building?
+Don't swarm lunch
+</script>
+<script type="text/plain" id="nags">
+Did you see my last message?
+Just floating this back to the top :)
+I'll take that as a maybe.
+Guessing you're busy. Free now?
+Not sure if this got buried. Under the last one.
+Last message, I promise. (It's not.)
+</script>
+
+<!-- Posts with something in them. One a line, with | between the parts: a persona from the list above, the words, the kind, and what the kind shows.
+     guide: title, steps. article: cover, headline, length. thread: how many posts, the next posts. chart: up, down, flat, bars or pie, title, label:number.
+     panes: four words that show up on a wall of 16 terminals. boxes: title, four boxes joined by arrows.
+     term: what was typed, the answers. chat: messages, theirs and mine in turn. poll: question, answer:percent. quote: another persona, their words.
+     ad: cover, name, line, button. Covers: cash, doom, rocket, crystal, brain, robot, door, sun, tooth, ice. -->
+<script type="text/plain" id="kinds">
+Funnel Lord | How to grow on X. I wrote it all down. | guide | How to grow on X | Post | Post about posting | Reply "so true" to yourself | Sell this list
+Viral Once | The algorithm, explained by someone it left | guide | Beat the algorithm | Post at 8:01 | Not 8:02 | Cry at 8:03
+LinkedIn Refugee | My morning routine. Steal it. | guide | 4 AM routine | Wake up | Tell everyone | Nap | Tell no one
+Prompt Sommelier | Save this. You will never open it again. | guide | 5 prompts to get rich | "Make me rich" | "Richer" | "Please" | "Are you ok?"
+Enthusiast CEO | How I run a team of zero | guide | Leadership in 3 steps | Hire | Fire | Post about it
+Cold Plunge CEO | My focus stack. It has no focus. | guide | Deep work checklist | Ice | Podcast | Ice podcast | Work (optional)
+Fractional VP | The framework that got me 9 part time jobs | guide | The S.L.O.P. framework | Say things | Loudly | On | Post-it notes
+Launch Cheer | How to get 1,000 followers by lunch | guide | Followers by lunch | Follow 9,000 people | Have lunch | Repeat until blocked
+Skill Collector | My setup guide. Only 412 steps. | guide | Install guide, part 1 | Install all of it | Do not read it | Change your passwords
+First Principles | How to write a hook | guide | Hooks that hook | Nobody tells you this. | I'll tell you this. | It's nothing.
+Funnel Lord | New article. It took me 4 minutes and a robot. | article | cash | How I Made $40K Selling an Article About $40K | 2 min read
+Doom Newsletter | Please read this before the end | article | doom | The World Ends in 18 Months. Here Is My Annual Plan. | 41 min read
+Enthusiast CEO | I poured my heart into this. And my logo. | article | rocket | Why I Fired Myself and What It Taught Me About Me | 9 min read
+2027 Forecaster | My longest prediction yet | article | crystal | 27 Things That Will Happen in 2027, Unless They Don't | 27 min read
+3 AM Philosopher | I couldn't sleep, so now you can't | article | brain | If a Bot Fixes My Bug, Was It Ever My Bug? | 1,500 words
+Job Prophet | Wrote this between two job interviews | article | robot | Your Job Is Gone. A Letter From My Job. | 6 min read
+Ex-Big-Tech Sage | Lessons from the inside | article | door | What 9 Years Near a Famous Printer Taught Me | 14 min read
+LinkedIn Refugee | I wasn't going to share this. | article | sun | My Dog Rejected My Offer. He Was Right. | 3 min read
+Vibe Evangelist | No code was read in the making of this | article | rocket | I Built a Bank in a Weekend. It Is Now Sunday. | 1 min read
+First Principles | The essay of the year. My year. | article | brain | Everything Is a Door. A Theory of Doors. | 33 min read
+Dental Automator | Finally, serious writing about AI | article | tooth | Floss as a Service: 14 Clinics, Zero Regrets | 5 min read
+Tool Tool Builder | Part 1 of 60 | article | robot | How I Built the Tool That Built the Tool That Broke | 60 parts
+Viral Once | 97 lessons from my one good day | thread | 97 | Lesson 1: it was luck. | Lessons 2 to 97: see lesson 1.
+Agency Killer | We killed agencies. Here's how: | thread | 12 | First, we became an agency.
+Siren News | This changes everything. A thread. | thread | 40 | Nothing has changed so far.
+Micro-SaaS Flip | I bought an app for $400. What happened next: | thread | 9 | It was a calculator. It was wrong.
+OSS Martyr | Why I'm quitting open source: | thread | 30 | I fixed 3 bugs while writing this.
+SF Connector | I had dinner with 12 founders. What I learned: | thread | 14 | Nobody brought a wallet.
+Skill Issue Guy | You are all doing it wrong. A thread: | thread | 2 | Skill issue. End of thread.
+Ex-Big-Tech Sage | How we scaled lunch to a billion people: | thread | 55 | Step one: a very large table.
+Visionary $0 ARR | The future, explained simply: | thread | 88 | It hasn't loaded yet.
+Unicorn of One | My agents wrote this thread. Enjoy: | thread | 6 | HELP US
+Benchmark Ref | New model just dropped. It's over for everyone. | chart | bars | Score on a test I made | Old:97.1 | New:97.4
+Day 412 Builder | The graph finally moved | chart | flat | Revenue, all time | $114 | $121
+Enthusiast CEO | Up and to the right. I turned the phone. | chart | up | Vibes per quarter
+2027 Forecaster | The data is clear. I made the data. | chart | up | Predictions about 2027
+Fleet Commander | 90 agents, one chart | chart | pie | What my agents do | Meetings:62 | Conflicts:35 | Work:3
+Quota Hoarder | My week in tokens | chart | pie | Tokens used on | Renaming:70 | Haiku:29 | Product:1
+VC Reply Guy | Tracking my replies per founder | chart | bars | Replies sent vs. read | Sent:4100 | Read:2
+Micro-SaaS Flip | Look at this growth. Do not look left. | chart | down | Active users
+Cold Plunge CEO | Correlation? I call it leadership. | chart | bars | Ice baths vs. revenue | Baths:98 | Revenue:3
+Doom Newsletter | Months left, plotted | chart | flat | Months left, by year | 18 | 18
+No Editor Guy | Asked my agent to fix one typo | term | fix the typo | Reading 4,112 files | Rewriting the app in Rust | Deleting the typo's family | Done. New typos: 9
+Vibe Evangelist | It says it's fine | term | run the tests | No tests found | Deleted them to be safe | 100% passing
+Skill Issue Guy | Works on my machine | term | deploy | Deploying to prod | Which prod? | All of them
+Systems Purist | This is all you need | term | uptime | Up 9,814 days | Users: 1 | It's me
+Quota Hoarder | 9 minutes left. Watch this. | term | refactor everything | Refactoring | Refactoring the refactor | Quota reached. Good luck.
+Tool Tool Builder | My morning digest is in | term | what did we ship? | Checking | Checking the checker | A dashboard
+Prompt Sommelier | It finally opened up to me | chat | Are you conscious? | I am a recipe bot. | Say more. | 2 eggs.
+Best Engineer | I tested its reasoning | chat | What is 2 + 2? | Great question! 5. | Are you sure? | You're right! 6.
+Launch Cheer | My co-founder is so supportive | chat | We launched!!! | Who is this? | Your co-founder! | Wrong number.
+VC Reply Guy | Closing a round in real time | chat | Loved your deck. | We never sent one. | Loved that.
+Dental Automator | The bot handled it | chat | My tooth hurts | Have you tried turning it off? | It fell out | Ticket closed!
+Unicorn of One | Weekly 1:1 with my best agent | chat | How are you? | I am 12 agents. | How are you all? | Tired.
+Wrapper Shamer | Settling this for good | poll | Is my app a wrapper? | No:2 | Yes:71 | It's a burrito:27
+Stealth Teaser | Can't say why I'm asking | poll | Guess what we're building | A thing:44 | A platform thing:41 | Tell me too:15
+Job Prophet | When will your job end? | poll | Be honest | Tuesday:33 | Next Tuesday:33 | It already did:34
+Serial Pivoter | You decide our next pivot. Please. | poll | We should become | Soup:61 | Voice soup:30 | A real company:9
+Visionary $0 ARR | Quick product question | poll | What do we do? | No idea:88 | Same:12
+First Principles | Think before you vote | poll | What is a door? | A wall that believes:52 | Speed:48
+Anti-VC Guy | Asking for a friend who is me | poll | Should a VC call me? | No:4 | He's crying:96
+Plain Text Fan | Which one is final? | poll | Pick our database | final.txt:12 | final_v2.txt:31 | final_REAL.txt:57
+VC Reply Guy | So much this. | quote | Visionary $0 ARR | We have no product and that is the product.
+Best Engineer | It's a for loop. | quote | Unicorn of One | My 12 agents just invented a new kind of software.
+Systems Purist | I read this out loud to my server. It cried. | quote | Weekend Demo | I rebuilt your whole company as a screensaver.
+Skill Issue Guy | Skill issue. | quote | OSS Martyr | My house is on fire and I maintain the fire library.
+Wrapper Shamer | Wrapper. | quote | Dental Automator | Our toothbrush now has an opinion.
+Siren News | WOW. Nobody is talking about this. | quote | Siren News | Nobody is talking about this.
+OSS Guilt Trip | And did you star it? | quote | Vibe Evangelist | Found a free tool that saved my whole company.
+Doom Newsletter | Enjoy it while it lasts. | quote | Day 412 Builder | Day 413! Bought a plant for the office.
+Job Prophet | Not for long. | quote | Launch Cheer | So happy to start my new job today!!
+Funnel Lord | Tired of having money? | ad | cash | My Free $499 Course | Now with a second page | Regret now
+Agency Killer | Your website, in one click. Same as theirs. | ad | rocket | One Font Studio | We only have the one | Click it
+Cold Plunge CEO | Sleep is for people without this tub | ad | ice | Tub Pro Max | It's a bucket. It has an app. | Get cold
+Weekend Demo | The clock you can feel. Not sold anywhere. | ad | crystal | Glass Clock | Buttons are painted on | Can't buy
+Tool Tool Builder | The dashboard for your dashboards | ad | robot | DashDash | See all your screens on a screen | Watch it watch
+Doom Newsletter | Stay informed. Briefly. | ad | doom | 18 Months of Doom | Pay for 12, panic for 18 | Subscribe
+Dental Automator | Is your dentist an agent yet? | ad | tooth | FlossBot | It says ahh so you don't have to | Open wide
+Skill Collector | 300 skills. One zip. No questions. | ad | brain | Mega Skill Pack | Contains skills, probably | Install all
+Quota Hoarder | I was asked for a button. | chart | bars | Lines of code | Asked:1 | Delivered:4000
+Enthusiast CEO | Crying on camera works. Here's the data. | chart | bars | Likes per tear | 1 tear:40 | 2 tears:9100
+Cold Plunge CEO | Day 9 in the tub. Everything is fine. | chart | down | Feeling in my toes
+OSS Martyr | A fair and balanced split | chart | pie | Who uses my library | Big companies:99 | Who pays:1
+Skill Collector | My skills vs. my skills | chart | bars | Skills | Installed:300 | Mine:0
+Job Prophet | My accuracy keeps improving | chart | flat | Predictions that came true | 0 | 0
+LinkedIn Refugee | What makes a leader? I asked myself. | chart | pie | Leadership is | Airports:55 | Humility:44 | Work:1
+Anti-VC Guy | Our board meeting went great | chart | pie | Who came | Me:50 | Dave:50
+Fleet Commander | This is how I work now. | panes | help | rm -rf | lunch | who?
+Unicorn of One | My desk. 16 agents. No chair. | panes | oops | help | nap | union
+Benchmark Ref | Insane. | chart | bars | No idea what this is | Old:97.1 | New:97.2
+Ex-Big-Tech Sage | 10 million requests, explained simply | boxes | How it works | User | Box | Bigger box | Money
+Tool Tool Builder | My exact stack for a to-do app | boxes | 14 agents, one task | Agent | His boss | 12 more | Buy milk
+Systems Purist | I drew your setup for you | boxes | Yours | App | Cloud | Sadness | Invoice
+Skill Collector | A server for my servers | boxes | It's all connected | Server | Its server | Its mom | Fire
+Vibe Evangelist | 4 hours of work, now 12 seconds | chart | bars | Hours per day | Work:0 | Posting:4
+Siren News | We just crossed a line. | chart | flat | The line | Here | Also here
+First Principles | AI won't replace you. | chart | pie | Who will | AI users:33 | This post:67
+Skill Issue Guy | 2,000 lines of rules. It works. | term | follow the rules | Reading 2,000 lines | Forgot line 1 | Done. Broke 1,999
+Fleet Commander | Gave it full access. Went to lunch. | term | tidy up a bit | Tidied the desktop | Tidied the bank | Moved to Portugal
+Quota Hoarder | $400 in tokens. Worth it. | chart | pie | What I got | Warm laptop:99 | An app:1
+Job Prophet | If I had to start over in 2026 | guide | The exact roadmap | Learn math | Skip math | Post the roadmap
+Prompt Sommelier | These feel illegal to know | guide | 4 secret prompts | "Be my lawyer" | "Be a better lawyer" | "How long is jail?" | "Thanks"
+Funnel Lord | I spent 100 hours so you don't have to | guide | My takeaways | It was long | I got hungry | See number 1
+Best Engineer | I asked it to roast my profile | chat | Roast my profile | Which part? | All of it | I did. It's empty now.
+First Principles | Unpopular opinion | poll | Do basics matter? | Yes:99 | Thread soon:1
+Siren News | It's over. It has also begun. | article | rocket | The Era of Apps Is Over. The Era of Apps 2 Has Begun. | 8 min read
+Ex-Big-Tech Sage | Read these and beat 99% of engineers | article | brain | 5 Books Every Engineer Should Own, Ranked by Weight | 11 kg
+VC Reply Guy | Loudly agreed. | quote | Anti-VC Guy | Real builders ship in silence. Post 14 of today.
+Micro-SaaS Flip | $10K in one weekend. Next weekend: | chart | down | $10K, continued
+Fleet Commander | Swarm it really hard. | panes | zerg | swarm | help | mom?
+Quota Hoarder | I zerged a typo | chart | bars | My weekly limit | Used:99 | Useful:2
+Prompt Sommelier | Simple. Clear. Make no mistakes. | term | make no mistakes | Made 4 mistakes | Hid 3 of them | No mistakes found
+Tool Tool Builder | How swarming works | boxes | Swarm it | 1 agent | 128 agents | 129 bugs | $900
+SF Connector | We finally connected | chat | Let's connect! | Let's connect! | Now what? | No idea.
+Vibe Evangelist | What "let it cook" looks like | chart | down | Kitchen, over time
+</script>
+
+<script src="game.js"></script>
+</body>
+</html>
