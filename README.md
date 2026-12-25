@@ -39,7 +39,7 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 - **A super for every character.** Climbing charges it.
 - **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
 - **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and points count 1.5 times. Mythic goes further, doubles your points and adds a twist to every act.
-- **57 achievements** that unlock titles, picture frames and trails.
+- **61 achievements** that unlock titles, picture frames and trails.
 - **Daily quests** and player levels.
 - **Play of the Game**: a replay of your best moment after each run. Tap your score card to save it as a video.
 
@@ -76,7 +76,7 @@ A **Bookmark** is rare. Save a post with it, and when you die you go back to tha
 | We're So Back | A huge launch. Sometimes It's So Over |
 | Seed Round | Coins rain down. Spend a month of runway on a launch |
 | Vibe Mode | The game plays itself, then deletes some posts |
-| Touch Grass | A meadow. No feed, no Overlord |
+| Touch Grass | A sunny meadow to bounce through, while the Overlord sneezes. Carry the pick-ups back |
 
 ## Modes
 
