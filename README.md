@@ -4,7 +4,7 @@
 
 You climb from post to post. The Slop Overlord climbs after you. Every post is somebody announcing that everything has changed.
 
-![A fight with the Reply King on a wide screen](docs/play.png)
+![A fight with the Coin Reaper on a wide screen](docs/play.png)
 
 ## Play
 
@@ -34,13 +34,24 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 
 ## The climb
 
-- **Five acts**, each with its own painted world and a boss at the end: The Reply King, The Funnel Baron, The Hype Hydra, The Algorithm and The Feed Titan. Grab lightning bolts and chain combos to hit them. After the fifth, they come back harder.
+- **Five acts**, each with its own painted world and a boss at the end. Grab lightning bolts and chain combos to hit it. After the fifth, they come back harder.
+- **Ten bosses.** Each act picks one of two, so runs differ. A boss turns the feed into its own posts, fights in its own way and gets angry at half health.
 - **A super for every character.** Climbing charges it.
 - **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
 - **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and points count 1.5 times. Mythic goes further, doubles your points and adds a twist to every act.
-- **52 achievements** that unlock titles, picture frames and trails.
+- **57 achievements** that unlock titles, picture frames and trails.
 - **Daily quests** and player levels.
 - **Play of the Game**: a replay of your best moment after each run. Tap your score card to save it as a video.
+
+### The bosses
+
+| Act | One of these two |
+|---|---|
+| I | The Reply King, or The Thought Leader |
+| II | The Funnel Baron, or The Coin Reaper |
+| III | The Hype Hydra, or The Vibe Coder |
+| IV | The Algorithm, or The Agent Swarm |
+| V | The Feed Titan, or The Padlock Prophet |
 
 ## What's in the feed
 
@@ -74,7 +85,7 @@ A **Bookmark** is rare. Save a post with it, and when you die you go back to tha
 
 There are 14 characters to unlock. You can also build your own or use your own picture. Progress and pictures stay in your browser.
 
-![The menu, a boss fight and the power cards on a phone](docs/phone.png)
+![The menu, the Hype Hydra and the Padlock Prophet on a phone](docs/phone.png)
 
 ## Code
 

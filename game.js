@@ -204,6 +204,7 @@
     want: -99,
     off: -99,
   });
+  let trial; /* one boss at once: only the test copy sets this */
   function mkWorld(mode, seed) {
     return {
       mode,
@@ -235,11 +236,13 @@
       said: {},
       act: 0,
       boss: null,
-      nextBoss: FIRST,
+      nextBoss: trial === undefined || mode === 'daily' ? FIRST : 3,
+      trial: mode === 'daily' ? undefined : trial,
       stomps: 0,
       bosses: 0,
       bolts: [],
       drops: [],
+      walls: [],
       ult: 0,
       ults: 0,
       shout: null,
@@ -632,7 +635,9 @@
           q.poll = 0;
           if (!q.win && q.top < m.top) q.gone = true;
         }
+        q.zap = 0;
       }
+    w.walls = [];
     w.shots = [];
     w.foes = w.foes.filter((f) => f.y > m.top + 320);
     w.gifts = w.gifts.filter((g) => g.kind in MEGAS || g.y > m.top + 40 || g.kind !== 'coin');
@@ -959,6 +964,14 @@
     const b = w.birds[0];
     b.y = q.top;
     q.hit = w.tick;
+    if (cooked(w, q) && !w.fx.lurk && !w.shield) {
+      q.gone = true;
+      w.ev.push('crumble');
+      pop(w, 'Cracked!', b.x, b.y + 30, '#ff8a9d');
+      endCombo(w);
+      b.vy = -40;
+      return;
+    }
     if (q.kind === 'fake' && !w.fx.lurk) {
       if (w.shield) {
         w.shield = false;
@@ -1031,6 +1044,15 @@
         return;
       }
     }
+    if (q.good) {
+      q.good = false;
+      bolt(w);
+      points(w, 20);
+      hop(w, 900);
+      w.ev.push('orb');
+      pop(w, 'For you!', b.x, b.y + 36, '#3ee08f', 17);
+      return;
+    }
     if (q.kind === 'more' && !q.open) {
       q.open = w.tick;
       q.h = 15 + folded(q.text, TYPE, q.w - 18).length * LEAD;
@@ -1079,7 +1101,7 @@
     if (b.grace > 0) b.grace--;
     /* run, fly, bounce off the edges */
     const still = megaStep(w),
-      steer = w.mega?.k === 'vibe' ? w.mega.d : b.steer;
+      steer = w.mega?.k === 'vibe' ? w.mega.d : b.steer * flipped(w);
     if (steer && !b.grace) {
       b.vx += steer * (steer * b.vx < 0 ? PUSH * 1.7 : PUSH) * DT;
       b.face = steer;
@@ -1116,6 +1138,7 @@
       } else {
         b.y = own.top;
         b.x += own.vx * DT;
+        if (own.move) b.x += Math.cos((w.tick - own.move.at) * own.move.v) * own.move.v * own.move.a;
       }
     } else if (w.hand && b.want === w.tick - 1 && w.tick - b.off < 12) leap(w);
     if (!b.on) {
@@ -1128,7 +1151,8 @@
         q.fall += 4 + q.fall * 0.03;
         continue;
       }
-      if (q.due && w.tick > q.due && w.mark !== q) q.gone = true;
+      if ((q.due && w.tick > q.due && w.mark !== q) || (q.zap && w.tick > q.zap && w.mark !== q))
+        q.gone = true;
       if (q.kind === 'poll' && q.top < w.cam + 430) {
         q.poll++;
         if (q.poll === 300 && !q.win) q.gone = true;
@@ -1145,6 +1169,8 @@
         q.off = true;
         q.vx = (q.x + q.w / 2 < W / 2 ? 1 : -1) * 105;
       }
+      if (q.move)
+        q.x = Math.max(3, Math.min(W - q.w - 3, q.x0 + Math.sin((w.tick - q.move.at) * q.move.v) * q.move.a));
       if (q.vx) {
         q.x += q.vx * DT;
         if (q.x < -q.w - 20 || q.x > W + 20) q.gone = true;
@@ -1368,7 +1394,8 @@
     /* eyes: where the pupils go, from the middle; r: white, q: pupil */
     {
       name: 'The Reply King',
-      how: 'Floats after you, drops corrections in the red lane and fires replies.',
+      tip: 'Fly through the gap in his replies',
+      how: 'Builds walls of replies with one gap, in the green lane. Throws angry bubbles that bounce from edge to edge.',
       say: 'Well, actually...',
       drop: 'A correction!',
       c: '#ff5a70',
@@ -1379,7 +1406,8 @@
     },
     {
       name: 'The Funnel Baron',
-      how: 'Drops upsells in the red lane and fires replies.',
+      tip: 'Run away from his funnel',
+      how: 'Pulls you into the gold lane under him: hold the other way. Rains fake coins with a cross on them. They cost you 3 real ones.',
       say: 'Only 3 spots left!',
       drop: 'An upsell!',
       c: '#ffb52e',
@@ -1390,7 +1418,8 @@
     },
     {
       name: 'The Hype Hydra',
-      how: 'Three replies at a time. When angry, three red lanes.',
+      tip: 'Stay above or below the wave',
+      how: 'Sends a wave across the glowing band. Fires rockets at the green circles. Lose a head and it grows two small ones, which your bolts hit first.',
       say: 'This changes everything!',
       drop: 'A hype wave!',
       c: '#3ee08f',
@@ -1402,7 +1431,8 @@
     },
     {
       name: 'The Algorithm',
-      how: 'Sends push alerts, faster each time.',
+      tip: 'Keep out of its gaze',
+      how: 'Its beam follows you. Stay in it until the ring is full and it hurts. Hides the posts marked red. The green one, For you, is a free hit.',
       say: 'I know what you want.',
       drop: 'A push alert!',
       c: '#7cc4ff',
@@ -1410,13 +1440,74 @@
     },
     {
       name: 'The Feed Titan',
-      how: 'The toughest of the five. Beat him and it starts again, harder.',
+      tip: 'He stole every trick',
+      how: 'Steals the attacks of the others and mixes them.',
       say: 'I am all posts at once.',
       drop: 'A long post!',
       c: '#c08bff',
       eyes: [
         [-25, -12, 13, 6],
         [25, -12, 13, 6],
+      ],
+    },
+    {
+      name: 'The Coin Reaper',
+      tip: 'When the market crashes, climb',
+      how: 'Crashes the whole feed towards the slime. Swings his scythe along the dotted line. He dies easily, but do not trust that.',
+      say: 'Bitcoin is dead.',
+      drop: 'An obituary!',
+      c: '#ffb52e',
+      eyes: [
+        [-14, -14, 9, 4.5],
+        [14, -14, 9, 4.5],
+      ],
+    },
+    {
+      name: 'The Padlock Prophet',
+      tip: 'Land only on what is still safe',
+      how: 'Every row has one RSA post and one with curves. The red kind cracks under you, and he keeps changing his mind. Locks one side of the screen.',
+      say: 'Assume it is all unsafe.',
+      drop: 'A broken lock!',
+      c: '#a78bff',
+      eyes: [
+        [-22, -2, 12, 5],
+        [22, -2, 12, 5],
+      ],
+    },
+    {
+      name: 'The Agent Swarm',
+      tip: 'Only the one with the crown is real',
+      how: 'Four agents, one boss, and they shuffle. Your bolts go to the nearest, so stand under the real one. Small robots chase you: land on them.',
+      say: 'We are all the manager.',
+      drop: 'A task!',
+      c: '#5cc9e6',
+      eyes: [
+        [-22, -12, 13, 6],
+        [22, -12, 13, 6],
+      ],
+    },
+    {
+      name: 'The Vibe Coder',
+      tip: 'He is about to swap left and right',
+      how: 'Fixes the posts, so they slide around. Swaps left and right for a few seconds. Leaves bugs that crawl on the posts.',
+      say: 'I did not read it.',
+      drop: 'A bug!',
+      c: '#ff7ae3',
+      eyes: [
+        [-16, -8, 10, 5],
+        [16, -8, 10, 5],
+      ],
+    },
+    {
+      name: 'The Thought Leader',
+      tip: 'Stay in the gap in his essay',
+      how: 'His essay closes in from both sides: follow the gap. Then he lets that sink in. It is a real sink: move when it shakes.',
+      say: 'Agree?',
+      drop: 'A life lesson!',
+      c: '#7cc4ff',
+      eyes: [
+        [-18, -12, 11, 5],
+        [18, -12, 11, 5],
       ],
     },
   ];
@@ -1675,25 +1766,536 @@
   const FIRST = 45,
     GAP = 80; /* posts to climb before the first boss, and between bosses */
   const BOSSY = FULL - 142; /* how far above the bottom of the screen a boss floats */
+  /* ---------- Boss fights. Each boss turns the feed into its own, has an attack you can see coming, and loses its temper at half health.
+   All of it is part of the rules: no Math.random here. ---------- */
+  const FEEDS = [
+    {
+      more: 'Show more replies',
+      end: 'Deleting my account.',
+      say: [
+        [
+          'Well, actually.',
+          'Source?',
+          'As a father of four, no.',
+          'Replying to myself: also, no.',
+          'I teach this, by the way.',
+          'Not mad, btw.',
+          'I agree with me here.',
+          'Read what I wrote. Slowly.',
+          'Nobody asked, so here it is.',
+          'Let me finish.',
+        ],
+        [
+          "I'm literally laughing.",
+          'Who is upvoting me? Stop.',
+          'I said what I said. It was wrong.',
+          'My other account agrees.',
+          'Muting this thread.',
+          'One more thing.',
+          'I blocked me. I am still here.',
+          'Do your own research on me.',
+          'This is not a rant. Part 1.',
+          'Typed with a calm face.',
+        ],
+        [
+          'I AM CALM',
+          'UNMUTED. ONE MORE THING.',
+          'WHO ASKED? I DID.',
+          'MY MOM READ THIS',
+          'LOGGING OFF. WATCH ME.',
+          'STILL HERE',
+          'THIS IS MY THREAD',
+          'RATIO MYSELF? GLADLY.',
+          'RANT, PART 40 OF 90',
+          'I WIN. AGAINST ME.',
+        ],
+      ],
+    },
+    {
+      more: 'Yes, take my money',
+      end: 'Refund requested.',
+      say: [
+        [
+          'Only 3 spots left',
+          'Was $997. Now $996.',
+          'Still only 3 spots left',
+          "Wait! Don't scroll!",
+          'Free book. Shipping is $49.',
+          'Add the book about the book?',
+          'Your cart misses you.',
+          'Worth $9,000. We checked with us.',
+          'Comment FUNNEL for the funnel',
+          'This is page 1 of 14',
+        ],
+        [
+          'Bonus: a second bonus',
+          'This timer restarts. Hurry.',
+          'Upgrade to keep reading this ad',
+          'No thanks, I hate money',
+          'One time offer, no. 6',
+          'Your dog already joined',
+          'Pay in 4 easy regrets',
+          'Results may exist',
+        ],
+        [
+          '2 SPOTS LEFT!!',
+          '1 SPOT LEFT!!',
+          '0 SPOTS LEFT. BUY ANYWAY.',
+          '-4 SPOTS LEFT. HURRY.',
+          'FINAL FINAL CALL',
+          'PRICE GOES UP AS YOU READ',
+          'THE TIMER IS CRYING',
+          'LAST CHANCE, NO. 12',
+        ],
+      ],
+    },
+    {
+      more: 'Launch the launch',
+      end: 'We are sunsetting this.',
+      say: [
+        [
+          'This changes everything.',
+          'This changes that.',
+          "It's here. Again.",
+          'Introducing: Introducing',
+          'We shipped shipping.',
+          '10x faster than an hour ago',
+          'The waitlist has a waitlist',
+          'Meet the app that meets apps',
+          'One more launch today. Or nine.',
+          'Big day. They are all big.',
+        ],
+        [
+          'RIP to what we launched at noon',
+          'v2 is live. v1 was a typo.',
+          'Everything is different. Again.',
+          'Now with a button',
+          'You are not ready. Nor is it.',
+          'We launched a teaser of a hint',
+          'Demo works on this laptop',
+          'Our launch video has a sequel',
+        ],
+        [
+          'LAUNCHING THE LAUNCH',
+          'THIS CHANGES THIS',
+          'BIGGER THAN FIRE',
+          'v9 IS OUT. SO IS v10.',
+          'NOTHING WILL BE THE SAME BY 5',
+          'WE LAUNCHED THE WRONG ONE',
+          'IT IS LIVE. IT IS ALIVE.',
+          'STOP CLAPPING. MORE COMING.',
+        ],
+      ],
+    },
+    {
+      more: 'More like you',
+      end: 'You now follow nobody.',
+      say: [
+        [
+          'Because you paused on this for 0.4 seconds',
+          'You blinked. Here are 40 more.',
+          'You will like this. You will.',
+          'Because you thought about soup',
+          'People awake at 3:12, like you',
+          'You almost tapped this once',
+          "Your ex's dentist liked this",
+          'You scrolled past. It noticed.',
+          'More of what you said you hate',
+          'Based on how you hold the phone',
+        ],
+        [
+          'Your thumb says yes',
+          'We know about the soup',
+          'You told a friend. We heard.',
+          'Suggested: everyone you avoid',
+          'You typed it, then deleted it',
+          'Because it is 3:13 now',
+          'You sighed. Here is a tub.',
+          'This one is about you',
+        ],
+        [
+          'DO NOT LOOK AWAY',
+          'YOU LIKED THAT. ADMIT IT.',
+          'WE MADE A SECOND YOU',
+          'HE SCROLLS MORE THAN YOU',
+          'CLOSE THE APP? NO.',
+          'YOUR THUMB IS OURS',
+          'ONE MORE. ONE MORE.',
+          'WE ARE THE SOUP',
+        ],
+      ],
+    },
+    { more: 'Show me everything', end: 'The feed is empty. Go outside.' },
+    {
+      more: 'Read the will',
+      end: "We're so back.",
+      say: [
+        [
+          'Bitcoin is dead',
+          '^To the moon',
+          'Bitcoin is dead (2013)',
+          '^Buying the dip',
+          'Bitcoin died again today',
+          '^This is the bottom',
+          'Here lies Bitcoin, 14th time',
+          '^I am not selling',
+          'It had a good run',
+          '^Zoom out',
+        ],
+        [
+          'Now it is really dead',
+          '^Zoom out more',
+          'Cause of death: a chart',
+          '^Down 80% is up 20%',
+          'Funeral moved to Monday',
+          '^My wife zoomed out',
+          'Dead, says man who sold',
+          '^Diamond hands. Paper plates.',
+        ],
+        [
+          'BITCOIN IS BACK',
+          '^WE ARE SO BACK',
+          'IT IS OVER',
+          '^WE ARE SO BACK AGAIN',
+          'DEAD CAT. BIG BOUNCE.',
+          '^TOLD YOU. DELETED IT.',
+          'OVER. BACK. OVER.',
+          '^MOON FIRST, RENT LATER',
+        ],
+      ],
+    },
+    {
+      more: 'Decrypt this',
+      end: 'My password was password.',
+      say: [
+        [
+          'Assume it is all unsafe',
+          'Change your password to a poem',
+          'I moved my keys to a drawer',
+          'Trust no curve',
+          'Encrypt your lunch',
+          'My cat knows the key',
+          'Harvest now, giggle later',
+          'I only whisper online',
+        ],
+        [
+          'Those are cooked too',
+          'I shred my emails',
+          'Use two padlocks. Then hope.',
+          'The key was under the mat',
+          'My qubit told me',
+          'I now use pigeons',
+          'The pigeons are compromised',
+        ],
+        [
+          'EVERYTHING IS COOKED',
+          'UNPLUG THE SEA',
+          'THE POEM GOT LEAKED',
+          'EVEN THIS POST IS UNSAFE',
+          'BURN THE MATH',
+          'THE PIGEONS TALKED',
+          'I AM THE PASSWORD',
+        ],
+      ],
+    },
+    {
+      more: 'Spawn more',
+      end: 'All agents went home.',
+      say: [
+        [
+          'Looping in an agent',
+          'I manage 12 agents. They manage me.',
+          'Delegated to myself',
+          'Agent 14 asked agent 13',
+          'Standup took 9,000 messages',
+          'My agent hired an intern agent',
+          'Done. What was the task?',
+          'Escalating to agent 1',
+        ],
+        [
+          'Agent 7 quit. Agent 8 is agent 7.',
+          'We held a retro about the retro',
+          '40 agents fixed one comma',
+          'The comma is back',
+          'Two agents are dating',
+          'Nobody knows who runs this',
+        ],
+        [
+          'ALL HANDS. ALL AGENTS.',
+          'WHO SPAWNED YOU',
+          'WE VOTED. YOU ARE AN AGENT.',
+          'EVERY AGENT ON THE COMMA',
+          'BUDGET GONE. MORALE HIGH.',
+          'AGENTS ALL THE WAY DOWN',
+        ],
+      ],
+    },
+    {
+      more: 'Accept all',
+      end: 'git push --goodbye',
+      say: [
+        [
+          'fix: fixed the fix',
+          'It works. Do not ask.',
+          'const tests = none',
+          'I accept all changes',
+          '// here be vibes',
+          'Shipped it from a sauna',
+          'The bug is a mood',
+          'Who wrote this? Me? No.',
+        ],
+        [
+          'fix: unfixed the fix',
+          'Deleted the bug. And the app.',
+          'npm install hope',
+          'Error on line 0',
+          'It compiled out of pity',
+          '// do not touch, it is asleep',
+          'Prod is my test',
+        ],
+        [
+          'FIX FIX FIX FINAL 2',
+          'PROD IS A FEELING',
+          'DROP TABLE VIBES',
+          'LINE 1 OF 90,000: WHY',
+          'WHO NEEDS BRACKETS',
+          'IT WORKS ON MY COUCH',
+        ],
+      ],
+    },
+    {
+      more: '...see more',
+      end: 'Open to work.',
+      say: [
+        [
+          'I fired my best employee.',
+          "Here's what it taught me.",
+          'My son asked about B2B.',
+          'He is 4. He gets it.',
+          'I cried at a stapler today.',
+          'Agree?',
+          'I hired the man who robbed me.',
+          'Rejection is a form of brunch.',
+        ],
+        [
+          'I missed my wedding. Worth it.',
+          'Nobody clapped. So I did.',
+          'My dog has a morning routine.',
+          'Read that again.',
+          'Failure is just Tuesday.',
+          'I woke up at 2. Yesterday.',
+        ],
+        [
+          'I FIRED MYSELF. LESSONS:',
+          'LEADERSHIP IS A SOUP',
+          'AGREE??',
+          'I WAKE UP BEFORE I SLEEP',
+          'THIS POST IS A JOURNEY',
+          'HUMBLED. AGAIN. LOUDLY.',
+        ],
+      ],
+    },
+  ];
+  const PAIRS = [
+      [0, 9],
+      [1, 5],
+      [2, 8],
+      [3, 7],
+      [4, 6],
+    ],
+    bossAt = (w, a = w?.act || 0) =>
+      !w
+        ? PAIRS[a % 5][0]
+        : (w.trial ??
+          PAIRS[a % 5][
+            (hash2(w.seed * 3 + (a % 5) * 17) + ((a / 5) | 0)) % 2
+          ]); /* one of two per act; the same for everyone in the Daily */
+  const TOUGH = [1, 1, 0.72, 1.1, 1.15, 0.7, 0.88, 0.38, 1.15, 1.1];
+  /* What each boss can do. Nothing is shared: only the Feed Titan steals. */
+  const PLANS = [
+    ['wall', 'bounce'],
+    ['pull', 'trap'],
+    ['wave', 'burst'],
+    ['marks', 'gaze'],
+    ['wall', 'scythe', 'gaze', 'trap', 'wave', 'squeeze', 'chase', 'sink', 'burst'],
+    ['crash', 'scythe'],
+    ['cook', 'gate'],
+    ['shuffle', 'chase'],
+    ['fix', 'flip', 'bugs'],
+    ['squeeze', 'sink'],
+  ];
+  /* how long each one lasts, and what the boss shouts */
+  const LASTS = {
+      wall: 230,
+      bounce: 210,
+      pull: 400,
+      trap: 300,
+      wave: 230,
+      burst: 230,
+      marks: 230,
+      gaze: 360,
+      crash: 300,
+      scythe: 330,
+      cook: 240,
+      gate: 370,
+      shuffle: 210,
+      chase: 330,
+      fix: 170,
+      flip: 420,
+      bugs: 240,
+      squeeze: 380,
+      sink: 230,
+    },
+    YELLS = {
+      wall: 'Wall of replies!',
+      bounce: 'And another thing!',
+      pull: 'Get in my funnel!',
+      trap: 'Free coins! Honest!',
+      wave: 'Ride the hype!',
+      burst: 'Launch! Launch!',
+      marks: 'Not for you!',
+      gaze: 'I see you.',
+      crash: 'It is dead. Again.',
+      scythe: 'Mind the chart.',
+      cook: 'Cooked!',
+      gate: 'This side is locked!',
+      shuffle: 'Which one is me?',
+      chase: 'Go get them!',
+      fix: 'Let me fix that!',
+      flip: 'I swapped left and right.',
+      bugs: 'Tiny bugs. Tiny.',
+      squeeze: 'Read my essay!',
+      sink: 'Let that sink in.',
+    };
+  const calmDown = (w, B) => {
+    w.shots = [];
+    w.drops = [];
+    w.walls = [];
+    B.kids = [];
+    B.pull = B.crash = B.squeeze = B.wave = B.gaze = B.swing = B.gate = B.flip = null;
+    B.cookAt = 0;
+  };
+  const flipped = (w) => {
+    const f = w.boss?.flip;
+    return f && f.t > 150 ? -1 : 1;
+  };
+  const tierOf = (B) => (B.rage ? 2 : B.hp < B.max * 0.75 ? 1 : 0);
+  function bossFeed(w, B) {
+    const add =
+      []; /* posts coming into view turn into the boss's own; the ones on the screen when it arrives flip over, from the top down */
+    const low = B.t < 90 ? w.cam + FULL - B.t * 8 : w.cam - 100;
+    for (const q of w.posts) {
+      if (q.top > w.cam + FULL + 190) break;
+      if (q.bk !== undefined || q.top < low || q.gone || q.vx || q.kind === 'start') continue;
+      const k = B.k === 4 ? [0, 1, 2, 3, 5, 8, 9][hash2(w.seed + q.i * 7) % 7] : B.k;
+      q.bk = k;
+      if (q.kind === 'more') {
+        q.label = FEEDS[B.k].more;
+        q.key = undefined;
+        continue;
+      }
+      const t = tierOf(B),
+        l = FEEDS[k].say[t],
+        c = (B.said ??= Array.from({ length: 10 }, (_, i) => hash2(w.seed + B.n * 31 + i) % 3));
+      q.kind = 'bossy';
+      q.text = l[c[k]++ % l.length];
+      q.n = 1 + k * 10 + t;
+      q.key = undefined;
+      q.flip = w.tick;
+      if (B.k === 6) lockUp(w, B, q, add);
+      if (B.fixed) wobble(w, B, q);
+      if (k === 0) {
+        if (B.last && B.last.i !== q.i) q.prev = B.last;
+        B.last = q;
+      }
+    }
+    for (const q of add) w.posts.splice(w.posts.findIndex((o) => o.i === q.i) + 1, 0, q);
+  }
+  /* The Padlock Prophet: every row has one post of each kind, and one kind at a time is unsafe */
+  function lockUp(w, B, q, add) {
+    const row = w.posts.filter((o) => o.i === q.i && o.kind !== 'more'),
+      flip = hash2(w.seed + q.i * 5) % 2;
+    if (row.length > 1) {
+      q.lock = (row.indexOf(q) + flip) % 2;
+      return;
+    }
+    if (q.top < w.birds[0].y + 70) return;
+    const cw = PAIRW,
+      c = Math.max(cw + 12, Math.min(W - cw - 12, q.x + q.w / 2)),
+      [L, R] = W > 400 ? [c - cw - 9, c + 9] : [3, W - cw - 3];
+    q.w = cw;
+    q.h = Math.min(q.h, 62);
+    q.x = flip ? L : R;
+    q.lock = 0;
+    const o = { ...q, x: flip ? R : L, lock: 1 };
+    o.x0 = o.x;
+    q.x0 = q.x;
+    const l = FEEDS[6].say[tierOf(B)];
+    o.text = l[B.said[6]++ % l.length];
+    add.push(o);
+  }
+  const cooked = (w, q) => q.lock !== undefined && w.boss && !w.boss.dead && w.boss.bad === q.lock;
+  /* The Vibe Coder: his fixed posts slide from side to side */
+  function wobble(w, B, q) {
+    if (q.kind !== 'bossy' || q.move || q === w.birds[0].on) return;
+    q.x0 = q.x;
+    q.move = {
+      at: w.tick,
+      a: (hash2(q.i * 3 + w.seed) % 2 ? 1 : -1) * (B.rage ? 52 : 34),
+      v: B.rage ? 0.03 : 0.021,
+    };
+  }
+  /* The Coin Reaper: the whole feed drops, so keep climbing */
+  function sink(w, d) {
+    for (const q of w.posts) q.top -= d;
+    w.top -= d;
+    for (const g of w.gifts) g.y -= d;
+    for (const f of w.foes) f.y -= d;
+    const b = w.birds[0];
+    if (b.on) b.y -= d;
+  }
+  const nextRow = (w) => w.posts.find((q) => !q.gone && q.top > w.birds[0].y + 95 && q.kind !== 'more');
+  const slotX = (w, B, i) => B.cx + (i - 1.5) * Math.min(W / 4, 120);
   function hitBoss(w, n) {
     const B = w.boss,
       b = w.birds[0];
-    if (!B || B.dead) return;
+    if (!B || B.dead || B.down) return;
     B.hp -= n;
     B.hit = w.tick;
     points(w, 30);
     charge(w, 3);
     w.ev.push('bosshit');
-    if (B.hp > 0) return;
+    if (B.hp > 0) {
+      if (B.k !== 5 && !B.rage && B.hp <= B.max / 2) {
+        B.rage = B.t;
+        B.wait = 130;
+        w.ev.push('rage');
+      }
+      if (B.k === 2 && B.splits < 2 && B.hp <= B.max * (B.splits ? 0.34 : 0.67)) {
+        B.splits++;
+        const hp = w.diff ? 3 : 2;
+        B.kids = [-1, 1].map((s) => ({ s, hp, t: 0, hit: -99, x: B.x, h: B.h }));
+        w.ev.push('split');
+      }
+      return;
+    }
+    if (B.k === 5 && !B.rage) {
+      B.hp = 0;
+      B.down = 170;
+      calmDown(w, B);
+      w.ev.push('fakeout');
+      return;
+    } /* Bitcoin is dead. For a moment. */
     B.dead = 1;
+    calmDown(w, B);
+    B.decoys = [];
     w.bosses++;
-    w.shots = [];
-    w.drops = [];
     w.bolts = [];
     const p = 250 + 150 * B.n;
     points(w, p);
     w.coins += 10;
     w.gifts = w.gifts.filter((g) => g.kind !== 'bolt');
+    endFeed(w, B);
     for (let i = 0; i < 9; i++)
       w.gifts.push({
         kind: 'coin',
@@ -1706,16 +2308,212 @@
     w.ev.push('bossdown');
     pop(w, `Ratioed! +${worth(w, p)}, 10 coins`, W / 2, 1, '#ffd34d', 19, true);
   }
+  function endFeed(w, B) {
+    for (const q of w.posts) {
+      q.zap = 0;
+      q.good = false;
+      q.lock = undefined;
+      q.move = null;
+      if (q.kind === 'bossy' && q.top > w.cam - 60) {
+        q.text = FEEDS[B.k].end;
+        q.n = 1 + ((q.n / 10) | 0) * 10 + 3;
+        q.key = undefined;
+        q.flip = w.tick;
+      }
+    }
+  }
+  const ATTACKS = {
+    wall(w, B, b) {
+      for (let i = 0; i < (B.rage ? 2 : 1); i++) {
+        const s = (hash2(w.seed + B.a * 13 + B.n) + i) % 2 ? 1 : -1,
+          g = W > 400 ? 95 : B.rage ? 68 : 62,
+          to = b.x + s * (55 + (hash2(w.seed + B.a * 7 + i) % 70)),
+          x = Math.max(g + 6, Math.min(W - g - 6, to < g || to > W - g ? b.x - s * 90 : to));
+        w.walls.push({ x, g, t: -i * 110, y: NaN });
+      }
+      w.ev.push('warn');
+    },
+    bounce(w, B, b) {
+      const n = B.rage ? 6 : 4,
+        s = hash2(w.seed + B.a) % 2 ? 1 : -1;
+      for (let i = 0; i < n; i++)
+        w.drops.push({
+          k: 'bubble',
+          x: B.x,
+          y: w.cam + B.h - 30,
+          vx: (i % 2 ? -s : s) * (120 + i * 22),
+          vy: -58 - (i % 3) * 16,
+          t: -i * 22,
+          n: i,
+        });
+      w.ev.push('shoot');
+    },
+    pull(w, B, b) {
+      const far = W > 400 ? 230 : 1e3,
+        s = b.x < W / 2 ? 1 : -1;
+      B.pull = { t: 0, x: Math.max(70, Math.min(W - 70, b.x + s * far)), v: B.rage ? 128 : 98 };
+      w.ev.push('warn');
+    },
+    trap(w, B, b) {
+      const n = B.rage ? 11 : 8,
+        X = W > 400 ? Math.max(200, Math.min(W - 200, b.x)) : W / 2;
+      for (let i = 0; i < n; i++) {
+        const x = X + ((hash2(w.seed + B.a * 9 + i * 5) % 300) - 150);
+        w.drops.push({ k: 'coin', x, x0: x, y: w.cam + FULL + 20, t: -40 - i * 22, n: i });
+      }
+      w.ev.push('warn');
+    },
+    wave(w, B, b) {
+      B.wave = {
+        t: 0,
+        h: Math.max(170, Math.min(320, b.y + 13 - w.cam)),
+        s: b.x < W / 2 ? -1 : 1,
+        x: 0,
+        left: B.rage ? 2 : 1,
+      };
+      w.ev.push('warn');
+    },
+    burst(w, B, b) {
+      for (let i = 0; i < (B.rage ? 5 : 3); i++)
+        w.drops.push({ k: 'burst', x: b.x, y: b.y, t: -i * 34, n: i });
+      w.ev.push('warn');
+    },
+    gaze(w, B, b) {
+      B.gaze = { t: 0, a: (b.x < B.x ? 1 : -1) * 0.8, heat: 0 };
+      w.ev.push('warn');
+    },
+    scythe(w, B, b) {
+      B.swing = { t: 0, s: b.x < B.x ? 1 : -1, a: 0, n: B.rage ? 4 : 2 };
+      w.ev.push('warn');
+    },
+    gate(w, B, b) {
+      B.bad = undefined;
+      B.cookAt = 0;
+      const s = b.x < W / 2 ? -1 : 1;
+      B.gate = { t: 0, s, x: W > 400 ? Math.max(200, Math.min(W - 200, b.x)) : W / 2 };
+      w.ev.push('warn');
+    },
+    chase(w, B, b) {
+      const l = B.decoys.length ? B.decoys : [B, B, B],
+        m = B.rage ? 4 : 3;
+      for (let i = 0; i < m; i++) {
+        const d = l[i % l.length];
+        w.drops.push({
+          k: 'drone',
+          x: d.x,
+          y: w.cam + B.h - 40,
+          vx: (i - 1) * 70,
+          vy: -40,
+          t: -i * 40,
+          n: i,
+        });
+      }
+      w.ev.push('warn');
+    },
+    flip(w, B, b) {
+      B.flip = { t: 0, end: B.rage ? 430 : 370 };
+      w.ev.push('warn');
+    },
+    bugs(w, B, b) {
+      let n = 0,
+        last = -9;
+      for (const q of w.posts) {
+        if (n >= (B.rage ? 6 : 4) || q.top > w.cam + FULL + 260) break;
+        if (
+          q.gone ||
+          q.top < b.y + 90 ||
+          q.i - last < 2 ||
+          q.kind !== 'bossy' ||
+          w.drops.some((o) => o.q === q)
+        )
+          continue;
+        last = q.i;
+        w.drops.push({ k: 'bug', q, x: q.x + 20, y: q.top + 9, t: hash2(q.i) % 200, n: n++ });
+      }
+      w.ev.push('warn');
+    },
+    sink(w, B, b) {
+      w.drops.push({ k: 'sink', x: B.x, y: w.cam + FULL - 60, t: 0, n: 0 });
+      if (B.rage) w.drops.push({ k: 'sink', x: B.x, y: w.cam + FULL - 60, t: -100, n: 1 });
+      w.ev.push('warn');
+    },
+    crash(w, B, b) {
+      B.crash = { t: 0, v: B.rage ? 92 : 70 };
+      w.ev.push('warn');
+    },
+    cook(w, B, b) {
+      B.next = B.bad === undefined ? hash2(w.seed + B.n) % 2 : 1 - B.bad;
+      B.bad = undefined;
+      B.cookAt = w.tick + (B.rage ? 150 : 180);
+      w.ev.push('warn');
+    },
+    shuffle(w, B, b) {
+      B.mix = B.rage ? 5 : 3;
+      B.hide = w.tick;
+      w.ev.push('warn');
+    },
+    fix(w, B, b) {
+      B.fixed = true;
+      for (const q of w.posts) {
+        if (q.top > w.cam + FULL + 190) break;
+        if (q.move) ((q.move.at = w.tick), (q.x0 = q.x));
+        q.move = null;
+        if (q.top > b.y + 20) wobble(w, B, q);
+      }
+      w.ev.push('warn');
+    },
+    squeeze(w, B, b) {
+      B.squeeze = { t: 0, x: W / 2, g: W / 2 };
+      w.ev.push('warn');
+    },
+    marks(w, B, b) {
+      /* hides posts, but never two rows running, and never one that the next jump needs */
+      const rows = new Map();
+      for (const q of w.posts)
+        if (!q.gone && q.top > b.y + 24 && q.top < w.cam + FULL - 20)
+          rows.set(q.i, [...(rows.get(q.i) || []), q]);
+      const l = [...rows.keys()].sort((p, q) => p - q),
+        top = (i) => Math.max(...rows.get(i).map((q) => q.top)),
+        low = (i) => Math.min(...rows.get(i).map((q) => q.top));
+      let last = -9,
+        n = 0;
+      l.forEach((i, j) => {
+        if (
+          !j ||
+          j === l.length - 1 ||
+          i - last < 2 ||
+          n >= (B.rage ? 3 : 2) ||
+          rows.get(i).some((q) => q.kind === 'more') ||
+          top(l[j + 1]) - low(l[j - 1]) > REACH - 6
+        )
+          return;
+        last = i;
+        n++;
+        for (const q of rows.get(i)) q.zap = w.tick + (B.rage ? 150 : 180);
+      });
+      const free = l.filter((i) => !rows.get(i)[0].zap);
+      if (free.length) {
+        const r = rows.get(free[hash2(w.seed + B.a) % free.length]).filter((q) => q.kind !== 'more');
+        if (r.length) r[0].good = true;
+      }
+      w.ev.push('warn');
+    },
+  };
   function bossStep(w) {
     const b = w.birds[0],
       B = w.boss;
     if (!B) {
       if (b.high >= w.nextBoss && !w.mega && !w.choice) {
-        const n = w.act,
-          k = Math.round((11 + Math.min(n, 7) * 4) * DIFFS[w.diff].hp);
+        const n = w.trial === undefined ? w.act : 1,
+          K = bossAt(w),
+          k = Math.round((19 + Math.min(n, 7) * 4) * DIFFS[w.diff].hp * TOUGH[K]);
+        w.drops = [];
         w.boss = {
           n,
-          k: n % 5,
+          k: K,
+          decoys: K === 7 ? [0, 2, 3].map((slot) => ({ slot, x: W / 2, h: BOSSY + 240, hit: -99 })) : [],
+          slot: 1,
+          cx: W / 2,
           hp: k,
           max: k,
           x: W / 2,
@@ -1726,7 +2524,13 @@
           a: 0,
           stun: 0,
           dead: 0,
+          rage: 0,
+          splits: 0,
+          kids: [],
+          pull: null,
+          yell: null,
         };
+        w.walls = [];
         w.ev.push('boss');
       }
       return;
@@ -1735,6 +2539,8 @@
     if (B.dead) {
       B.dead++;
       if (B.fled) B.h += 3;
+      else if (B.dead < 130 && B.dead % 22 === 0) w.ev.push('boom');
+      else if (B.dead === 132) w.ev.push('blast');
       if (B.dead > 150 && !w.mega) {
         w.act++;
         w.nextBoss = b.high + GAP + Math.min(30, w.act * 10);
@@ -1748,50 +2554,116 @@
       }
       return;
     }
+    bossFeed(w, B);
     const u = Math.max(0, Math.min(1, (B.t - 70) / 110));
     B.h = BOSSY + 240 * (1 - u) * (1 - u);
+    if (B.t === 180) w.ev.push('slam');
     if (B.t > 7200) {
       B.dead = 1;
       B.fled = true;
-      w.drops = [];
+      calmDown(w, B);
+      endFeed(w, B);
       w.gifts = w.gifts.filter((g) => g.kind !== 'bolt');
       w.ev.push('fled');
       pop(w, 'The boss logged off', W / 2, 1, '#fff', 19, true);
       return;
     }
+    if (B.k === 7) {
+      B.cx += (Math.max(Math.min(W / 2, 244), Math.min(W - Math.min(W / 2, 244), b.x)) - B.cx) * 0.02;
+      for (const d of B.decoys) {
+        d.x += (slotX(w, B, d.slot) - d.x) * 0.09;
+        d.h = B.h;
+      }
+    }
     if (B.t < 200) return;
-    const rage = B.hp <= B.max * 0.4;
+    if (B.down) {
+      if (--B.down === 0) {
+        B.hp = Math.ceil(B.max * 0.55);
+        B.rage = B.t;
+        B.wait = 130;
+        w.ev.push('rise');
+      }
+      return;
+    }
+    for (const c of B.kids) {
+      c.t++;
+      c.x += (Math.max(44, Math.min(W - 44, B.x + c.s * Math.min(150, W * 0.31))) - c.x) * 0.04;
+      c.h += (BOSSY - 96 + Math.sin(c.t * 0.03 + c.s) * 12 - c.h) * 0.04;
+    }
     if (B.stun > 0) B.stun--;
     else {
-      const to = Math.max(84, Math.min(W - 84, b.x + Math.sin(B.t * 0.013) * 110)),
-        d = (to - B.x) * 0.02;
-      B.x += Math.max(-1.5, Math.min(1.5, d));
-      if (--B.wait <= 0) {
-        B.wait = (Math.max(130, 250 - B.n * 18 - (rage ? 50 : 0)) * DIFFS[w.diff].wait) | 0;
-        const all = rage && B.n > 0 ? [-100, 0, 100] : [0];
-        if (B.a++ % 2 === 0) {
-          for (const o of all) {
-            const X = b.x + o;
-            if (X > 20 && X < W - 20) w.drops.push({ x: X, y: NaN, t: 0 });
-          }
-          w.ev.push('warn');
-        } else {
-          const y = w.cam + B.h - 34,
-            dx = b.x - B.x,
-            dy = b.y + 13 - y,
-            a = Math.atan2(dy, dx);
-          for (const o of B.n > 1 || rage ? [-0.34, 0, 0.34] : [-0.2, 0.2])
-            w.shots.push({
-              x: B.x,
-              y,
-              vx: Math.cos(a + o) * 150,
-              vy: Math.sin(a + o) * 150,
-              mine: false,
-              age: 0,
-              t: w.barks[w.bark++ % BARKS.length],
-            });
-          w.ev.push('shoot');
+      const P = B.pull,
+        to =
+          B.gaze || B.swing
+            ? B.x
+            : P
+              ? P.x
+              : Math.max(84, Math.min(W - 84, b.x + Math.sin(B.t * 0.013) * 110)),
+        d = (to - B.x) * 0.02,
+        m = P ? 3.4 : 1.5;
+      if (B.k === 7) B.x += (slotX(w, B, B.slot) - B.x) * 0.09;
+      else B.x += Math.max(-m, Math.min(m, d));
+      if (P) {
+        P.t++;
+        if (P.t > 100 && !w.fx.lurk) {
+          b.x = Math.max(
+            13,
+            Math.min(W - 13, b.x + Math.sign(B.x - b.x) * Math.min(Math.abs(B.x - b.x), P.v * DT)),
+          );
+          if (Math.abs(b.x - B.x) < 32 && b.y < w.cam + B.h - 40) hurt(w, 'Upsold!');
         }
+        if (P.t > 370) B.pull = null;
+      }
+      if (B.crash) {
+        const c = B.crash;
+        if (++c.t > 120 && c.t <= 250) sink(w, c.v * DT * Math.min(1, (c.t - 120) / 20));
+        if (c.t > 280) B.crash = null;
+      }
+      if (B.cookAt && w.tick >= B.cookAt) {
+        B.cookAt = 0;
+        B.bad = B.next;
+        w.ev.push('cooked');
+      }
+      if (B.mix && B.t % (B.rage ? 26 : 36) === 0) {
+        B.mix--;
+        const d = B.decoys[hash2(w.seed + B.t) % 3],
+          s = d.slot;
+        d.slot = B.slot;
+        B.slot = s;
+        w.ev.push('swap');
+      }
+      if (B.squeeze) {
+        const s = B.squeeze,
+          q = nextRow(w),
+          g = W > 400 ? (B.rage ? 190 : 230) : B.rage ? 76 : 94;
+        if (++s.t < 100) {
+          s.x += ((q ? q.x + q.w / 2 : W / 2) - s.x) * 0.05;
+        } else {
+          const u = Math.min(1, (s.t - 100) / 70) * Math.min(1, (360 - s.t) / 30);
+          s.x += Math.max(-1.1, Math.min(1.1, ((q ? q.x + q.w / 2 : W / 2) - s.x) * 0.03));
+          s.x = Math.max(g, Math.min(W - g, s.x));
+          s.g = Math.max(g, W - (W - g) * Math.max(0, u));
+          if (b.x < s.x - s.g + 13) {
+            b.x = s.x - s.g + 13;
+            b.vx = Math.max(0, b.vx);
+          } else if (b.x > s.x + s.g - 13) {
+            b.x = s.x + s.g - 13;
+            b.vx = Math.min(0, b.vx);
+          }
+        }
+        if (s.t > 360) B.squeeze = null;
+      }
+      bossTricks(w, B, b);
+      if (--B.wait <= 0) {
+        const p = PLANS[B.k],
+          a = p[B.a % p.length];
+        ATTACKS[a](w, B, b);
+        B.a++;
+        B.yell = { t: YELLS[a], a, at: w.tick };
+        B.wait =
+          (LASTS[a] * (B.rage && ['pull', 'crash', 'cook', 'fix', 'squeeze'].includes(a) ? 0.5 : 1) +
+            (Math.max(45, 120 - B.n * 12) - (B.rage ? 35 : 0)) * DIFFS[w.diff].wait) |
+          0;
       }
     }
     /* bolts to throw at it: on posts the player can reach next */
@@ -1801,6 +2673,7 @@
         const l = w.posts.filter(
           (q) =>
             !q.gone &&
+            !q.zap &&
             !['fake', 'start'].includes(q.kind) &&
             q.top > b.y + 45 &&
             q.top < b.y + 290 &&
@@ -1819,8 +2692,167 @@
     }
     if (w.on.reply && w.on.reply % 90 === 0) bolt(w);
   }
+  /* The big moves: each one shows itself for about a second before it can hurt */
+  function bossTricks(w, B, b) {
+    const V = B.wave,
+      E = B.gaze,
+      S = B.swing,
+      L = B.gate,
+      F = B.flip,
+      hit = (x, y, r) => Math.hypot(x - b.x, y - b.y - 13) < r;
+    if (V) {
+      if (++V.t > 120) {
+        if (V.t === 121) {
+          V.x = V.s > 0 ? -50 : W + 50;
+          w.ev.push('whoosh');
+        }
+        V.x += V.s * (W > 400 ? 620 : 300) * DT;
+        if (Math.abs(V.x - b.x) < 30 && Math.abs(b.y + 13 - w.cam - V.h) < 46) hurt(w, 'Swept away!');
+        if (V.x < -60 || V.x > W + 60) {
+          if (--V.left)
+            Object.assign(V, { t: 40, s: -V.s, h: Math.max(170, Math.min(320, b.y + 13 - w.cam)) });
+          else B.wave = null;
+        }
+      }
+    }
+    if (E) {
+      const y = w.cam + B.h,
+        to = Math.atan2(b.x - B.x, y - b.y - 13),
+        d = to - E.a,
+        v = B.rage ? 0.0105 : 0.0082;
+      E.t++;
+      if (E.t > 60) E.a += Math.max(-v, Math.min(v, d));
+      if (E.t > 90 && Math.abs(d) < 0.12) {
+        if (++E.heat >= (B.rage ? 62 : 78)) {
+          E.heat = 0;
+          hurt(w, 'It saw everything!');
+        }
+      } else E.heat = Math.max(0, E.heat - 1.5);
+      if (E.t > 340) B.gaze = null;
+    }
+    if (S) {
+      const u = ++S.t - 100;
+      if (u <= 0) S.a = 1.2 * S.s;
+      else {
+        const q = u / (B.rage ? 95 : 115);
+        S.a = 1.2 * S.s * Math.cos(Math.PI * q);
+        if (u % (B.rage ? 95 : 115) === 20) w.ev.push('whoosh');
+        if (q >= S.n) B.swing = null;
+      }
+      if (u > 0 && hit(B.x + Math.sin(S.a) * SWING, w.cam + B.h - Math.cos(S.a) * SWING, 36))
+        hurt(w, 'Liquidated!');
+    }
+    if (L) {
+      const on = ++L.t > 140,
+        past = L.s * (b.x - L.x);
+      if (on && past > -13) {
+        if (L.t < 175 && past > 0) {
+          if (L.t === 141) hurt(w, 'Locked out!');
+          b.x -= L.s * Math.min(6, past + 13);
+        } else {
+          b.x = L.x - L.s * 13;
+        }
+        b.vx = L.s > 0 ? Math.min(0, b.vx) : Math.max(0, b.vx);
+      }
+      if (L.t === 141) w.ev.push('clunk');
+      if (L.t > (W > 400 ? 290 : 340)) B.gate = null;
+    }
+    if (F && ++F.t >= F.end) B.flip = null;
+    if (F && F.t === 150) w.ev.push('swap');
+  }
+  const SWING = 245;
+  function hazard(w, b, s) {
+    /* things a boss sends; false when it is gone */
+    if (++s.t < 0) return true;
+    const dx = b.x - s.x,
+      dy = b.y + 13 - s.y,
+      d = Math.hypot(dx, dy);
+    if (s.k === 'bubble') {
+      s.x += s.vx * DT;
+      s.y += s.vy * DT;
+      if (s.x < 24 || s.x > W - 24) {
+        s.x = Math.max(24, Math.min(W - 24, s.x));
+        s.vx *= -1;
+      }
+      if (d < 32) {
+        hurt(w, 'Well, actually...');
+        return false;
+      }
+      return s.y > w.line - 20 && s.t < 900;
+    }
+    if (s.k === 'coin') {
+      if (!s.on) {
+        s.on = 1;
+        s.y = w.cam + FULL + 20;
+      }
+      s.y -= 140 * DT;
+      s.x = s.x0 + Math.sin(s.t * 0.045 + s.n) * 30;
+      if (d < 27) {
+        if (hurt(w, 'Fake coin! -3') && w.coins) w.coins = Math.max(0, w.coins - 3);
+        return false;
+      }
+      return s.y > w.line - 20;
+    }
+    if (s.k === 'drone') {
+      const v = w.boss?.rage ? 118 : 98;
+      s.vx += ((dx / d) * v - s.vx) * 0.022;
+      s.vy += ((dy / d) * v - s.vy) * 0.022;
+      s.x += s.vx * DT;
+      s.y += s.vy * DT;
+      if (d < 28) {
+        if ((b.vy < 0 && dy > 5) || b.spin) {
+          points(w, 25);
+          charge(w, 4);
+          pop(w, `Unplugged! +${worth(w, 25)}`, s.x, s.y + 20, '#7be3f7');
+          w.ev.push('stomp');
+          if (b.vy < 0) hop(w, 700);
+        } else hurt(w, 'Assigned to you!');
+        return false;
+      }
+      return s.t < 560 && s.y > w.line - 20;
+    }
+    if (s.k === 'burst') {
+      if (s.t === 0) {
+        s.x = Math.max(30, Math.min(W - 30, b.x + b.vx * 0.25));
+        s.y = b.y + 30;
+      }
+      if (s.t === 100) {
+        w.ev.push('pop1');
+        if (Math.hypot(s.x - b.x, s.y - b.y - 13) < BLAST + 6) hurt(w, 'Over-hyped!');
+      }
+      return s.t < 125;
+    }
+    if (s.k === 'sink') {
+      if (s.t < 120) {
+        s.y = w.cam + FULL - 110;
+        s.x += Math.max(-2.1, Math.min(2.1, (b.x - s.x) * 0.05));
+      } else if (s.t < 165) s.y = w.cam + FULL - 110;
+      else {
+        if (s.t === 165) w.ev.push('drop');
+        s.y -= 640 * DT;
+        if (Math.abs(dx) < 40 && Math.abs(dy) < 34) {
+          hurt(w, 'It sank in!');
+          return false;
+        }
+      }
+      return s.y > w.line - 30;
+    }
+    const q = s.q;
+    if (q.gone || q.top < w.line - 10 || !w.boss) return false;
+    const r = q.w - 30,
+      u = (s.t * 0.33) % (2 * r);
+    s.x = q.x + 15 + (u < r ? u : 2 * r - u);
+    s.y = q.top + 9;
+    s.d = u < r ? 1 : -1;
+    if (Math.abs(s.x - b.x) < 18 && b.y < q.top + 15 && b.y > q.top - 14) {
+      hurt(w, 'A bug!');
+      return false;
+    }
+    return true;
+  }
+  const BLAST = 56;
   function flyStep(w) {
-    /* bolts on their way to the boss, and what the boss drops */
+    /* bolts on their way to the boss, and what the boss sends */
     const b = w.birds[0],
       B = w.boss;
     for (let k = w.bolts.length; k--;) {
@@ -1830,37 +2862,50 @@
         w.bolts.splice(k, 1);
         continue;
       }
-      const dx = B.x - s.x,
-        dy = w.cam + B.h - s.y,
+      if (!s.to) s.to = [B, ...B.decoys].sort((p, q) => Math.abs(p.x - s.x) - Math.abs(q.x - s.x))[0];
+      const c = B.kids[0] || s.to,
+        dx = c.x - s.x,
+        dy = w.cam + c.h - s.y,
         d = Math.sqrt(dx * dx + dy * dy) || 1,
         v = 7 + s.t * 0.06;
       if (d < v + 26) {
         w.bolts.splice(k, 1);
-        hitBoss(w, 1 + has(w, 'take'));
+        if (c === B) {
+          B.hide = 0;
+          hitBoss(w, 1 + has(w, 'take'));
+        } else if (c.slot !== undefined) {
+          c.hit = w.tick;
+          w.ev.push('wrong');
+          pop(w, 'Wrong agent!', c.x, w.cam + c.h - 70, '#ff8a9d', 16);
+        } else {
+          c.hp -= 1 + has(w, 'take');
+          c.hit = w.tick;
+          points(w, 30);
+          charge(w, 3);
+          w.ev.push(c.hp > 0 ? 'bosshit' : 'kid');
+          if (c.hp <= 0) B.kids.shift();
+        }
         continue;
       }
       s.x += (dx / d) * v;
       s.y += (dy / d) * v;
     }
-    for (let k = w.drops.length; k--;) {
-      const s = w.drops[k];
-      if (++s.t < 110) continue;
-      if (s.t === 110) {
+    for (let k = w.drops.length; k--;) if (!hazard(w, b, w.drops[k])) w.drops.splice(k, 1);
+    for (let k = w.walls.length; k--;) {
+      const s = w.walls[k];
+      if (++s.t < 140) continue;
+      if (s.t === 140) {
         s.y = w.cam + FULL;
-        w.ev.push('drop');
+        w.ev.push('shoot');
       }
-      s.y -= 760 * DT;
-      if (s.y < w.line - 30) {
-        w.drops.splice(k, 1);
+      s.y -= 230 * DT;
+      if (s.y < w.line - 20) {
+        w.walls.splice(k, 1);
         continue;
       }
-      if (Math.abs(s.x - b.x) < 36 && Math.abs(s.y - b.y - 13) < 30) {
-        w.drops.splice(k, 1);
-        hurt(w, BOSSES[B?.k ?? 0].drop);
-      }
+      if (Math.abs(s.y - b.y - 13) < 19 && Math.abs(s.x - b.x) > s.g - 6) hurt(w, 'Well, actually...');
     }
   }
-
   const finished = (w) => !w.birds[0].alive;
 
   /* ---------- Saved progress: this browser first, then the viewer's private store ---------- */
@@ -2009,12 +3054,28 @@
       ['Heads Will Roll Back', 'title:Hydra Muter'],
       ['Not Interested', 'title:the Unrecommended'],
       ['Too Long, Did Beat', 'title:Titan of Posts'],
+      ['Dead Again', 'title:the Undead'],
+      ['Post-Padlock', 'title:the Uncrackable'],
+      ['Fired the Whole Team', 'title:the Only Human'],
+      ['Read the Code', 'title:Reader of Code'],
+      ['Disagree', 'title:the Unhumbled'],
     ].map(([n, r], i) => [
       1,
       'b' + i,
       n,
       'Beat ' +
-        ['The Reply King', 'The Funnel Baron', 'The Hype Hydra', 'The Algorithm', 'The Feed Titan'][i],
+        [
+          'The Reply King',
+          'The Funnel Baron',
+          'The Hype Hydra',
+          'The Algorithm',
+          'The Feed Titan',
+          'The Coin Reaper',
+          'The Padlock Prophet',
+          'The Agent Swarm',
+          'The Vibe Coder',
+          'The Thought Leader',
+        ][i],
       10,
       1,
       () => ((save.life.kinds | tale.kinds) >> i) & 1,
@@ -2207,7 +3268,7 @@
       }
   }
   function tally(e, w) {
-    /* from what happens in a run to numbers */
+    if (w.trial !== undefined) return; /* from what happens in a run to numbers */
     if (e === 'stomp') {
       w.stomps++;
       count1('stomp');
@@ -2893,6 +3954,57 @@
   }
   const run = (type, f, gap, len, vol) => f.forEach((q, i) => tone(type, q, q, len, vol, i * gap));
   const SFX = {
+    whoosh() {
+      tone('sawtooth', 300, 900, 0.3, 0.05);
+      tone('sine', 900, 200, 0.35, 0.08);
+    },
+    clunk() {
+      tone('square', 140, 60, 0.2, 0.14);
+      tone('sine', 70, 40, 0.3, 0.2);
+    },
+    pop1() {
+      tone('triangle', 900, 120, 0.22, 0.14);
+      tone('sawtooth', 200, 50, 0.2, 0.07);
+    },
+    fakeout() {
+      run('triangle', [392, 330, 262, 196], 0.16, 0.3, 0.16);
+    },
+    rise() {
+      run('square', [262, 330, 392, 523, 659], 0.07, 0.16, 0.1);
+    },
+    cooked() {
+      tone('sawtooth', 220, 60, 0.35, 0.12);
+      tone('square', 900, 300, 0.12, 0.05);
+    },
+    swap() {
+      tone('sine', 420, 700, 0.09, 0.09);
+    },
+    wrong() {
+      run('square', [220, 165], 0.1, 0.14, 0.07);
+    },
+    slam() {
+      tone('sine', 90, 30, 0.5, 0.32);
+      tone('sawtooth', 120, 40, 0.3, 0.12);
+    },
+    rage() {
+      tone('sawtooth', 60, 420, 0.5, 0.14);
+      tone('square', 62, 40, 0.8, 0.1, 0.1);
+      run('square', [330, 311, 294, 277], 0.08, 0.2, 0.05);
+    },
+    split() {
+      run('triangle', [392, 494, 392, 494], 0.05, 0.1, 0.12);
+    },
+    kid() {
+      run('triangle', [523, 784], 0.05, 0.12, 0.12);
+    },
+    boom() {
+      tone('sawtooth', 160, 34, 0.4, 0.14);
+      tone('sine', 70, 30, 0.4, 0.22);
+    },
+    blast() {
+      tone('sawtooth', 300, 24, 1, 0.18);
+      tone('sine', 60, 24, 0.9, 0.3);
+    },
     flap() {
       tone('triangle', 300, 560, 0.1, 0.13);
     },
@@ -3427,7 +4539,7 @@
     menuWorld = null;
     world = null;
   }
-  const VER = () => 5e4 + W + (byHand() ? 0.5 : 0);
+  const VER = () => 6e4 + W + (byHand() ? 0.5 : 0);
   let sized = '';
   function resize() {
     if (state !== 'over') widen();
@@ -4230,27 +5342,984 @@
       g.translate(100, 92);
       PAINT[k](g);
     }));
+  /* How the fights look. Everything that repeats is painted once. */
+  function bossCard(g, q) {
+    /* a post in a boss's own feed; it takes the size of the post it replaces */
+    const k = (q.n / 10) | 0,
+      t = (q.n % 10) - 1,
+      { w, h } = q,
+      big = h > 88,
+      over = t === 3,
+      T = (...z) => say(g, false, ...z),
+      who = by('Skill Issue Guy');
+    const bg = over
+        ? '#d9dde3'
+        : [
+            ['#fff', '#ffeae5', '#ffc4ba'],
+            ['#fff3c4', '#ffe08a', '#ffc23d'],
+            ['#123d2c', '#135237', '#0f7a45'],
+            ['#141b3c', '#1a2358', '#3a1450'],
+            ,
+            ['#0f1420', '#141a2a', '#2a0f1c'],
+            ['#efe9ff', '#ddd0ff', '#c3a8ff'],
+            ['#e6fbff', '#c5f1fa', '#9fe4f5'],
+            ['#1b1d2a', '#20182e', '#3a1230'],
+            ['#ffffff', '#e8f3ff', '#cfe3fb'],
+          ][k][t],
+      ink = over ? '#5a6472' : [2, 3, 5, 8].includes(k) ? '#fff' : INK;
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    const z = big ? Math.min(20, w > 300 ? 20 : 16) : t === 2 && !over ? 10.6 : TYPE,
+      X = k === 0 ? LEFT : 10,
+      room = w - X - 10,
+      up = q.text[0] === '^',
+      l = folded(up ? q.text.slice(1) : q.text, z, room / 1.04);
+    let y = k === 0 ? 27 : k === 1 ? 28 : 29;
+    if (big) y += 8;
+    const write = (c, wt) =>
+      l
+        .slice(0, Math.max(1, Math.floor((h - y + z * 0.7) / (z * 1.24))))
+        .forEach((s, i) => T(s, X, y + i * z * 1.24, z, wt, c, { room }));
+    if (k === 0) {
+      avatar(g, 17, 18, 11, { ...who, face: t === 0 ? 'flat' : t === 3 ? 'cry' : 'flat' });
+      if (!over && t) {
+        g.strokeStyle = '#a3123a';
+        g.lineWidth = 2.2;
+        g.lineCap = 'round';
+        trail(g, 10, 12.5, 15, 15.5);
+        trail(g, 24, 12.5, 19, 15.5);
+      }
+      T('Well Actually Guy', LEFT, 10, 9.2, 800, INK, { room: w - LEFT - 8 });
+      T(
+        t === 2 ? 'to himself, loudly' : 'replying to himself',
+        LEFT,
+        19.2,
+        7.6,
+        600,
+        t === 2 ? '#a3123a' : '#1d6fb8',
+        { room: w - LEFT - 8 },
+      );
+      y += 3;
+      g.fillStyle = t === 2 ? '#e2304f' : EDGE;
+      g.fillRect(15.6, 31, 2, h);
+      write(ink, t === 2 ? 900 : over ? 500 : 600);
+      if (t === 2) {
+        g.strokeStyle = '#e2304f';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.roundRect(1.5, 1.5, w - 3, h - 3, 9);
+        g.stroke();
+      }
+    } else if (k === 1) {
+      g.fillStyle = over ? '#8b95a3' : '#d5263c';
+      g.fillRect(0, 0, w, 17);
+      T(over ? 'OFFER OVER' : 'OFFER ENDS IN 00:0' + (3 - t), 10, 9, 8.6, 800, '#fff', { room: w - 20 });
+      g.fillStyle = '#ffd34d';
+      if (!over) dot(g, w - 13, 8.5, 4.5);
+      write(ink, 900);
+      if (big && !over) {
+        g.fillStyle = '#1f9d55';
+        box(g, 10, h - 30, w - 20, 21, 6);
+        T('BUY NOW', w / 2, h - 19, 11, 900, '#fff', { al: 'center' });
+      }
+    } else if (k === 2) {
+      g.fillStyle = over ? '#8b95a3' : '#8dffb6';
+      box(g, 9, 6, 46, 12, 6);
+      T('LAUNCH', 32, 12.4, 8, 900, '#0c3a26', { al: 'center' });
+      if (!over) {
+        g.save();
+        g.translate(w - 20, h * 0.5);
+        g.rotate(0.6);
+        g.globalAlpha = 0.9;
+        poly(g, '#ff8a3d', -4, 10, 0, 20, 4, 10);
+        poly(g, '#fff', 0, -15, 6, -3, 5, 11, -5, 11, -6, -3);
+        g.fillStyle = '#2fae6d';
+        dot(g, 0, -2, 2.6);
+        g.restore();
+      }
+      write(ink, 800);
+    } else if (k > 4) BLOOK[k - 5](g, w, h, { over, t, big, up, ink, T, write });
+    else {
+      g.fillStyle = over ? '#8b95a3' : '#7cc4ff';
+      g.beginPath();
+      g.ellipse(17, 12, 8, 5, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = over ? '#d9dde3' : '#0b0f2a';
+      dot(g, 17, 12, 2.8);
+      T(over ? 'Signed out' : 'For you', 29, 12.4, 8.6, 800, over ? '#5a6472' : '#9ed3ff');
+      write(ink, 700);
+    }
+  }
+  const BLOOK = [
+    (g, w, h, { over, up, T, write }) => {
+      const c = over ? '#8b95a3' : up ? '#2fce7f' : '#ff4964';
+      g.globalAlpha = 0.3;
+      for (let i = 0; i < w / 13; i++) {
+        const u = up ? (i * 13) / w : 1 - (i * 13) / w,
+          y = h - 6 - u * h * 0.55 + ((i * 7) % 5) * 2.4;
+        g.fillStyle = (i * 5) % 7 < 2 === up ? '#ff4964' : '#2fce7f';
+        g.fillRect(i * 13 + 4, y - 9, 6, 14);
+        g.fillRect(i * 13 + 6.4, y - 14, 1.4, 24);
+      }
+      g.globalAlpha = 1;
+      g.fillStyle = c;
+      g.fillRect(0, 0, w, 17);
+      T(over ? 'BTC back' : up ? 'BTC  +99%' : 'BTC  -99%', 10, 9, 8.8, 800, over || up ? '#06331e' : '#fff');
+      T(over ? '' : up ? 'Moon' : 'R.I.P.', w - 10, 9, 8.8, 800, up ? '#06331e' : '#fff', { al: 'right' });
+      write(over ? INK : '#fff', 800);
+    },
+    (g, w, h, { over, T, write }) => {
+      g.fillStyle = over ? '#8b95a3' : '#6b46d6';
+      box(g, 8, 8.5, 12, 9, 2.5);
+      g.strokeStyle = over ? '#8b95a3' : '#6b46d6';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(14, 8.5, 3.6, Math.PI, 0);
+      g.stroke();
+      T('Padlock Prophet', 25, 12.6, 8.8, 800, INK, { room: w - 34 });
+      write(INK, over ? 600 : 700);
+    },
+    (g, w, h, { over, t, T, write }) => {
+      g.fillStyle = over ? '#8b95a3' : '#1590ad';
+      box(g, 8, 6, 15, 12, 4);
+      g.fillStyle = '#fff';
+      dot(g, 12.5, 12, 1.8);
+      dot(g, 18.5, 12, 1.8);
+      const n = (((w * 7 + h * 3) % 89) + 2) | 0;
+      T(`Agent ${n}`, 28, 12.4, 8.8, 800, INK);
+      T(`for agent ${n + 1}`, w - 9, 12.4, 7.6, 600, '#3d6b78', { al: 'right' });
+      write(INK, 700);
+    },
+    (g, w, h, { over, T, write }) => {
+      ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
+        g.fillStyle = over ? '#8b95a3' : c;
+        dot(g, 12 + i * 10, 11, 3);
+      });
+      T('vibes.js', w - 10, 11.4, 8, 600, over ? '#5a6472' : '#9a90c8', { al: 'right' });
+      if (!over) {
+        g.fillStyle = '#ff7ae3';
+        g.fillRect(0, 18, 3, h);
+      }
+      write(over ? INK : '#a8ffcf', 700);
+    },
+    (g, w, h, { over, big, T, write }) => {
+      avatar(g, 14, 13, 8, { ...by('Enthusiast CEO'), face: 'grin' });
+      T('Thought Leader', 26, 9.6, 8.8, 800, INK, { room: w - 34 });
+      T('1st. Humbled.', 26, 18.4, 7.2, 600, '#54708f', { room: w - 34 });
+      g.fillStyle = over ? '#8b95a3' : '#1f6fc4';
+      g.fillRect(0, h - 3, w, 3);
+      write(INK, 700);
+      if (big) T('...see more', w - 10, h - 12, 8.4, 700, '#1f6fc4', { al: 'right' });
+    },
+  ];
+  function feedLines(w, at) {
+    /* the thread that ties his replies together */
+    x.strokeStyle = 'rgba(255,255,255,.55)';
+    x.lineWidth = 2.5;
+    x.lineCap = 'round';
+    for (const q of w.posts) {
+      const p = q.prev;
+      if (!p || q.gone || p.gone || q.i - p.i > 2) continue;
+      const y = at(q.top) + q.h,
+        v = at(p.top);
+      if (v < -10 || y > VH + 20) continue;
+      const a = q.x + 16.6,
+        b = p.x + 16.6,
+        m = (y + v) / 2;
+      x.beginPath();
+      x.moveTo(a, y);
+      x.bezierCurveTo(a, m + 4, b, m - 4, b, v);
+      x.stroke();
+    }
+  }
+  const CIPHER = ['RSA', 'Curves'];
+  function lockMark(w, q, y) {
+    const B = w.boss,
+      bad = B.bad === q.lock,
+      next = B.cookAt && B.next === q.lock,
+      n = CIPHER[q.lock];
+    if (bad || (next && w.tick % 30 < 18))
+      strip(q, y, bad ? n + ': cooked' : n + ': cracking', '#e2304f', '#fff');
+    else strip(q, y, next ? n + ': cracking' : n + ': safe', '#3ee08f', '#06331e');
+  }
+  function postMarks(w, q, y) {
+    if (q.lock !== undefined) {
+      if (w.boss) lockMark(w, q, y);
+    } else if (q.zap) {
+      const u = q.zap - w.tick;
+      if (u % 26 < 15 || u > 90) {
+        x.fillStyle = 'rgba(226,30,60,.3)';
+        box(x, q.x, y, q.w, q.h, 10);
+      }
+      strip(q, y, w.boss?.k === 8 ? 'Deleting it' : 'Not for you', '#e2304f', '#fff');
+    } else if (q.good) {
+      strip(q, y, w.boss?.k === 8 ? 'It works: free hit' : 'For you: free hit', '#3ee08f', '#06331e');
+    }
+  }
+  const stripPic = (t, c, ink) =>
+    note('st' + t + S, () => {
+      const w = t.length * 6.4 + 22,
+        k = sheet(w, 20, (g) => {
+          g.fillStyle = ink === '#fff' ? '#5c0a1c' : '#06331e';
+          box(g, 0, 0, w, 20, 10);
+          g.fillStyle = c;
+          box(g, 1.5, 1.5, w - 3, 17, 8.5);
+          say(g, false, t, w / 2, 10.4, 11, 800, ink, { al: 'center' });
+        });
+      k.w = w;
+      return k;
+    });
+  function strip(q, y, t, c, ink) {
+    const k = stripPic(t, c, ink);
+    x.strokeStyle = c;
+    x.lineWidth = 3;
+    x.beginPath();
+    x.roundRect(q.x + 1, y + 1, q.w - 2, q.h - 2, 10);
+    x.stroke();
+    x.drawImage(k, q.x + q.w - k.w - 4, y + q.h - 15, k.w, 20);
+  }
+  const wallBit = (i) =>
+    (art['wb' + i] ??= (() => {
+      const t = ['No.', 'Source?', 'Actually', 'Wrong.', 'Ratio'][i],
+        w = [34, 56, 58, 50, 44][i],
+        k = sheet(w, 34, (g) => {
+          g.fillStyle = '#5c0a1c';
+          box(g, 0, 0, w, 27, 12);
+          g.fillStyle = '#ff3b5c';
+          box(g, 1.5, 1.5, w - 3, 23, 10.5);
+          poly(g, '#ff3b5c', w * 0.4, 23, w * 0.4 + 9, 23, w * 0.4 + 1, 32);
+          say(g, false, t, w / 2, 13.2, 11, 800, '#fff', { al: 'center' });
+        });
+      k.w = w;
+      return k;
+    })());
+  function drawWalls(w, at) {
+    for (const s of w.walls || []) {
+      if (s.t < 0) continue;
+      if (s.t < 140) {
+        const a = save.set.calm ? 0.3 : 0.22 + 0.14 * Math.sin(s.t * 0.3),
+          y = headH;
+        x.fillStyle = `rgba(255,45,80,${a.toFixed(3)})`;
+        x.fillRect(0, y, s.x - s.g, 30);
+        x.fillRect(s.x + s.g, y, W - s.x - s.g, 30);
+        x.fillStyle = 'rgba(62,224,143,.13)';
+        x.fillRect(s.x - s.g, y, s.g * 2, VH);
+        x.fillStyle = '#3ee08f';
+        x.fillRect(s.x - s.g, y, 2.5, VH);
+        x.fillRect(s.x + s.g - 2.5, y, 2.5, VH);
+        const m = y + 150 + Math.sin(s.t * 0.12) * 6;
+        poly(x, '#3ee08f', s.x - 16, m - 10, s.x + 16, m - 10, s.x, m + 12);
+        continue;
+      }
+      const y = at(s.y);
+      if (y > VH + 40) continue;
+      for (const d of [-1, 1]) {
+        let a = s.x + d * (s.g + 2),
+          i = d > 0 ? 0 : 2;
+        while (d > 0 ? a < W : a > 0) {
+          const c = wallBit(i++ % 5);
+          x.drawImage(c, d > 0 ? a : a - c.w, y - 15, c.w, 34);
+          a += d * (c.w + 2);
+        }
+      }
+    }
+  }
+  function drawPull(w, at) {
+    /* the funnel's pull: gold rings run into the lane under him */
+    const B = w.boss,
+      P = B?.pull;
+    if (!P || B.dead) return;
+    const y = at(w.cam + B.h) + 30,
+      on = P.t > 100,
+      b = w.birds[0],
+      a = Math.min(1, P.t / 60) * Math.min(1, (370 - P.t) / 30);
+    x.globalAlpha = Math.max(0, a);
+    x.fillStyle = on
+      ? 'rgba(255,181,46,.34)'
+      : `rgba(255,211,77,${(0.16 + 0.1 * Math.sin(P.t * 0.3)).toFixed(2)})`;
+    x.beginPath();
+    x.moveTo(B.x - 15, y);
+    x.lineTo(B.x + 15, y);
+    x.lineTo(B.x + 38, VH);
+    x.lineTo(B.x - 38, VH);
+    x.fill();
+    x.strokeStyle = '#ffd34d';
+    x.lineWidth = 3;
+    if (on)
+      for (let i = 0; i < 6; i++) {
+        const u = ((save.set.calm ? 0 : clock * 0.9) + i / 6) % 1,
+          v = y + (1 - u) * (VH - y),
+          r = 15 + 23 * (1 - u);
+        x.beginPath();
+        x.ellipse(B.x, v, r, r * 0.28, 0, 0, TAU);
+        x.stroke();
+      }
+    /* which way it drags you */
+    if (on) {
+      const s = Math.sign(B.x - b.x),
+        Y = at(b.y + 13);
+      if (Math.abs(B.x - b.x) > 40) {
+        x.strokeStyle = 'rgba(255,226,122,.8)';
+        x.lineWidth = 2.5;
+        x.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+          const u = ((save.set.calm ? 0.5 : clock * 1.6) + i / 3) % 1,
+            X = b.x + s * (24 + u * 40);
+          trail(x, X - s * 6, Y - 7 + i * 7 - 6, X, Y + i * 7 - 7, X - s * 6, Y + 7 + i * 7 - 8);
+        }
+      }
+    }
+    x.globalAlpha = 1;
+  }
+  const glow = (t, n = 0.3) => (save.set.calm ? 0.75 : 0.6 + 0.4 * Math.sin(t * n));
+  const wavePic = () =>
+    (art.wave ??= sheet(120, 104, (g) => {
+      g.fillStyle = vert(g, 0, 104, '#c9ffe0', '#3ee08f', '#0f7a45');
+      g.beginPath();
+      g.moveTo(4, 100);
+      g.bezierCurveTo(40, 96, 34, 20, 84, 6);
+      g.bezierCurveTo(112, 2, 118, 28, 104, 38);
+      g.bezierCurveTo(96, 24, 76, 34, 82, 60);
+      g.bezierCurveTo(86, 84, 100, 96, 116, 100);
+      g.closePath();
+      g.lineWidth = 6;
+      g.strokeStyle = '#06331e';
+      g.stroke();
+      g.fill();
+      g.strokeStyle = '#fff';
+      g.lineWidth = 5;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(52, 66);
+      g.quadraticCurveTo(58, 26, 90, 18);
+      g.stroke();
+      g.strokeStyle = '#0f7a45';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(24, 90);
+      g.quadraticCurveTo(48, 80, 74, 90);
+      g.stroke();
+    }));
+  const scythePic = () =>
+    (art.scy ??= sheet(110, 70, (g) => {
+      g.translate(55, 34);
+      shape(
+        g,
+        '#dfe5f2',
+        5,
+        -50,
+        14,
+        -26,
+        -10,
+        -8,
+        2,
+        10,
+        -20,
+        24,
+        -8,
+        50,
+        -26,
+        40,
+        8,
+        20,
+        20,
+        4,
+        12,
+        -14,
+        28,
+        -30,
+        14,
+      );
+      g.strokeStyle = '#ff4964';
+      g.lineWidth = 5;
+      g.lineJoin = 'round';
+      g.beginPath();
+      [-46, 13, -26, -5, -8, 7, 10, -14, 24, -2, 46, -20].forEach(
+        (v, i, l) => i % 2 || g.lineTo(v, l[i + 1]),
+      );
+      g.stroke();
+    }));
+  const sinkPic = () =>
+    (art.sink ??= sheet(92, 84, (g) => {
+      g.translate(46, 44);
+      g.strokeStyle = RIM;
+      g.lineWidth = 13;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(0, -8);
+      g.lineTo(0, -26);
+      g.quadraticCurveTo(0, -36, 12, -36);
+      g.quadraticCurveTo(20, -36, 20, -24);
+      g.stroke();
+      g.strokeStyle = '#aeb9d2';
+      g.lineWidth = 7;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(-40, -8);
+      g.lineTo(40, -8);
+      g.quadraticCurveTo(38, 28, 14, 30);
+      g.lineTo(-14, 30);
+      g.quadraticCurveTo(-38, 28, -40, -8);
+      g.fillStyle = vert(g, -8, 30, '#ffffff', '#b9cfe6');
+      g.lineWidth = 7;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.fill();
+      g.fillStyle = '#5f7f9f';
+      g.beginPath();
+      g.ellipse(0, -8, 34, 6, 0, 0, TAU);
+      g.fill();
+      dot(g, -12, 8, 3.5);
+      dot(g, 12, 8, 3.5);
+      g.strokeStyle = '#5f7f9f';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(0, 14, 6, 0.2, Math.PI - 0.2);
+      g.stroke();
+    }));
+  const hazPic = (k) =>
+    (art['hz' + k] ??= sheet(60, 60, (g) => {
+      g.translate(30, 30);
+      ({
+        bubble() {
+          g.fillStyle = RIM;
+          box(g, -26, -21, 52, 38, 15);
+          poly(g, RIM, -14, 12, 4, 12, -14, 27);
+          g.fillStyle = vert(g, -18, 14, '#ff8fa0', '#e2304f');
+          box(g, -23, -18, 46, 32, 12);
+          poly(g, '#e2304f', -10, 12, 0, 12, -10, 20);
+          g.strokeStyle = '#fff';
+          g.lineWidth = 3.5;
+          g.lineCap = 'round';
+          trail(g, -13, -9, -5, -5);
+          trail(g, 13, -9, 5, -5);
+          g.fillStyle = '#fff';
+          dot(g, -8, -1, 3.2);
+          dot(g, 8, -1, 3.2);
+          g.beginPath();
+          g.arc(0, 10, 5, Math.PI, 0);
+          g.stroke();
+        },
+        coin() {
+          ball(g, 0, 0, 18, 18, '#ffe58a', '#d9820f', 4);
+          g.strokeStyle = '#a3123a';
+          g.lineWidth = 4;
+          g.lineCap = 'round';
+          trail(g, -7, -7, 7, 7);
+          trail(g, 7, -7, -7, 7);
+          g.strokeStyle = '#e2304f';
+          g.lineWidth = 2.5;
+          g.setLineDash([5, 5]);
+          g.beginPath();
+          g.arc(0, 0, 24, 0, TAU);
+          g.stroke();
+        },
+        drone() {
+          for (const s of [-1, 1]) {
+            g.fillStyle = '#bfefff';
+            g.beginPath();
+            g.ellipse(s * 19, -15, 10, 3.5, 0, 0, TAU);
+            g.fill();
+            g.strokeStyle = RIM;
+            g.lineWidth = 3;
+            trail(g, s * 19, -14, s * 13, -3);
+          }
+          g.fillStyle = RIM;
+          box(g, -18, -11, 36, 28, 9);
+          g.fillStyle = vert(g, -9, 15, '#7be3f7', '#17708c');
+          box(g, -15, -8, 30, 22, 7);
+          g.fillStyle = '#0c2530';
+          box(g, -11, -4, 22, 11, 4);
+          g.fillStyle = '#ffe27a';
+          dot(g, -5, 1.5, 3);
+          dot(g, 5, 1.5, 3);
+        },
+        bug() {
+          g.strokeStyle = '#14051f';
+          g.lineWidth = 3;
+          g.lineCap = 'round';
+          for (const s of [-1, 1]) for (const a of [-7, 0, 7]) trail(g, s * 6, a * 0.6 + 3, s * 17, a + 7);
+          g.fillStyle = '#14051f';
+          g.beginPath();
+          g.ellipse(0, 2, 14, 12, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = '#ff7ae3';
+          g.beginPath();
+          g.ellipse(0, 1, 11, 9.5, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = '#14051f';
+          g.fillRect(-1, -8, 2, 19);
+          g.fillStyle = '#fff';
+          dot(g, -5, -3, 3.4);
+          dot(g, 5, -3, 3.4);
+          g.fillStyle = '#14051f';
+          dot(g, -4.5, -2.5, 1.6);
+          dot(g, 4.5, -2.5, 1.6);
+        },
+      })[k]();
+    }));
+  function drawHazards(w, at) {
+    for (const s of w.drops) {
+      if (s.t < 0) continue;
+      const y = at(s.y),
+        t = save.set.calm ? 0 : clock;
+      if (s.k === 'burst') {
+        if (s.t < 1) continue;
+        const u = Math.min(1, s.t / 100);
+        if (s.t < 100) {
+          x.fillStyle = 'rgba(62,224,143,.2)';
+          dot(x, s.x, y, BLAST);
+          x.fillStyle = 'rgba(62,224,143,.38)';
+          dot(x, s.x, y, BLAST * u);
+          x.strokeStyle = '#8dffb6';
+          x.lineWidth = 3;
+          x.setLineDash([9, 7]);
+          x.beginPath();
+          x.arc(s.x, y, BLAST, 0, TAU);
+          x.stroke();
+          x.setLineDash([]);
+          const v = (1 - u) * 150;
+          x.drawImage(orbitPic(2), s.x - 20 - v * 0.4, y - 20 + v, 40, 40);
+        } else {
+          const k = (s.t - 100) / 25;
+          x.globalAlpha = 1 - k;
+          x.fillStyle = '#c9ffe0';
+          dot(x, s.x, y, BLAST * (0.8 + k * 0.4));
+          x.strokeStyle = '#ff8a3d';
+          x.lineWidth = 8 * (1 - k) + 1;
+          x.beginPath();
+          x.arc(s.x, y, BLAST * (1 + k * 0.35), 0, TAU);
+          x.stroke();
+          x.globalAlpha = 1;
+        }
+        continue;
+      }
+      if (s.k === 'sink') {
+        const j = s.t > 120 && s.t < 165 && !save.set.calm ? Math.sin(clock * 60) * 4 : 0;
+        if (s.t < 165) {
+          x.strokeStyle = '#dfe5f2';
+          x.lineWidth = 4;
+          x.beginPath();
+          x.moveTo(s.x + j, headH);
+          x.lineTo(s.x + j, y - 30);
+          x.stroke();
+        }
+        x.drawImage(sinkPic(), s.x + j - 46, y - 42, 92, 84);
+        if (s.t > 120 && s.t < 165) tag('!', s.x + j + 44, y - 14, 26, '#ffe27a');
+        continue;
+      }
+      const z = s.k === 'coin' ? 1 - 0.55 * Math.abs(Math.sin(t * 4 + s.n)) : 1,
+        q = s.k === 'drone' && s.t > 470 && s.t % 16 < 8 ? 0.5 : 1;
+      x.globalAlpha = q;
+      x.save();
+      x.translate(s.x, y + (s.k === 'bug' ? -4 : 0));
+      x.scale(z * (s.d || 1), 1);
+      if (s.k === 'bubble' || s.k === 'drone') x.rotate(Math.sin(t * 6 + s.n) * 0.14);
+      x.drawImage(hazPic(s.k), -30, -30, 60, 60);
+      x.restore();
+      x.globalAlpha = 1;
+    }
+  }
+  function drawMoves(w, at) {
+    const B = w.boss;
+    if (!B || B.dead) return;
+    const V = B.wave,
+      E = B.gaze,
+      S = B.swing,
+      L = B.gate,
+      F = B.flip,
+      top = at(w.cam + B.h);
+    if (V) {
+      const y = VH - V.h;
+      if (V.t <= 120) {
+        x.globalAlpha = 0.34 * glow(V.t);
+        x.fillStyle = '#3ee08f';
+        x.fillRect(0, y - 40, W, 80);
+        x.globalAlpha = 1;
+        for (let i = 0; i < 4; i++) {
+          const u = ((save.set.calm ? 0 : V.t * 0.012) + i / 4) % 1,
+            X = V.s > 0 ? u * W : W - u * W;
+          poly(x, '#c9ffe0', X - V.s * 10, y - 16, X + V.s * 12, y, X - V.s * 10, y + 16);
+        }
+      } else {
+        x.globalAlpha = 0.3;
+        x.fillStyle = '#3ee08f';
+        const a = V.s > 0 ? 0 : V.x,
+          b = V.s > 0 ? V.x : W;
+        x.fillRect(a, y + 22, Math.max(0, b - a), 18);
+        x.globalAlpha = 1;
+        x.save();
+        x.translate(V.x, y);
+        x.scale(V.s, 1);
+        x.drawImage(wavePic(), -72, -54, 120, 104);
+        x.restore();
+      }
+    }
+    if (E) {
+      const k = E.heat / (B.rage ? 62 : 78),
+        o = Math.min(1, E.t / 60) * Math.min(1, (340 - E.t) / 20),
+        R = VH;
+      x.globalAlpha = Math.max(0, o) * (0.26 + 0.34 * k);
+      x.fillStyle = k > 0.6 ? '#ff7ab8' : '#9ed3ff';
+      x.beginPath();
+      x.moveTo(B.x, top);
+      x.lineTo(B.x + Math.sin(E.a - 0.12) * R, top + Math.cos(E.a - 0.12) * R);
+      x.lineTo(B.x + Math.sin(E.a + 0.12) * R, top + Math.cos(E.a + 0.12) * R);
+      x.fill();
+      x.globalAlpha = 1;
+      if (k > 0.05) {
+        const b = w.birds[0],
+          Y = at(b.y + 13);
+        x.strokeStyle = 'rgba(10,7,24,.7)';
+        x.lineWidth = 7;
+        x.beginPath();
+        x.arc(b.x, Y, 29, 0, TAU);
+        x.stroke();
+        x.strokeStyle = k > 0.6 ? '#ff7ab8' : '#9ed3ff';
+        x.lineWidth = 4;
+        x.beginPath();
+        x.arc(b.x, Y, 29, -Math.PI / 2, -Math.PI / 2 + TAU * k);
+        x.stroke();
+      }
+    }
+    if (S) {
+      const X = (a) => B.x + Math.sin(a) * SWING,
+        Y = (a) => top + Math.cos(a) * SWING;
+      x.globalAlpha = S.t < 100 ? glow(S.t) : 0.4;
+      x.strokeStyle = '#ffb52e';
+      x.lineWidth = 4;
+      x.setLineDash([10, 9]);
+      x.beginPath();
+      for (let a = -1.2; a <= 1.21; a += 0.1) x.lineTo(X(a), Y(a));
+      x.stroke();
+      x.setLineDash([]);
+      x.globalAlpha = 1;
+      x.strokeStyle = RIM;
+      x.lineWidth = 10;
+      x.beginPath();
+      x.moveTo(B.x, top + 40);
+      x.lineTo(X(S.a), Y(S.a));
+      x.stroke();
+      x.strokeStyle = '#8a5a2c';
+      x.lineWidth = 5;
+      x.stroke();
+      x.save();
+      x.translate(X(S.a), Y(S.a));
+      x.rotate(-S.a);
+      x.drawImage(scythePic(), -55, -34, 110, 70);
+      x.restore();
+    }
+    if (L) {
+      const l = L.s > 0 ? L.x : 0,
+        r = L.s > 0 ? W : L.x,
+        on = L.t > 140,
+        wd = Math.min(r - l, VW);
+      if (!on) {
+        x.globalAlpha = 0.3 * glow(L.t);
+        x.fillStyle = '#a78bff';
+        x.fillRect(l, headH, r - l, VH);
+        x.globalAlpha = 1;
+        const c = L.s > 0 ? Math.min(l + 90, W - 60) : Math.max(r - 90, 60);
+        x.drawImage(lockPic(), c - 40, VH * 0.42 - 46, 80, 92);
+        tag('Locking in ' + Math.ceil((140 - L.t) / 47), c, VH * 0.42 + 62, 15, '#e4d8ff');
+      } else {
+        const k = Math.min(1, (L.t - 140) / 10);
+        x.globalAlpha = 0.5 * k;
+        x.fillStyle = '#3b2470';
+        x.fillRect(l, headH, r - l, VH);
+        x.globalAlpha = k;
+        x.strokeStyle = '#8d7ad6';
+        x.lineWidth = 5;
+        for (let i = 0; i < 5; i++) {
+          const X = L.s > 0 ? l + 18 + i * 38 : r - 18 - i * 38;
+          if (X > l && X < r) {
+            x.beginPath();
+            x.moveTo(X, headH);
+            x.lineTo(X, VH);
+            x.stroke();
+          }
+        }
+        x.fillStyle = '#ffc628';
+        x.fillRect(L.x - 3, headH, 6, VH);
+        x.globalAlpha = 1;
+        const c = L.s > 0 ? Math.min(l + 90, W - 60) : Math.max(r - 90, 60);
+        x.drawImage(lockPic(), c - 40, VH * 0.42 - 46, 80, 92);
+      }
+    }
+    if (F) {
+      const on = F.t > 150,
+        a = on ? 1 : glow(F.t),
+        n = on ? Math.ceil((F.end - F.t) / 120) : Math.ceil((150 - F.t) / 50);
+      x.strokeStyle = '#ff7ae3';
+      x.globalAlpha = a * 0.85;
+      x.lineWidth = on ? 9 : 5;
+      x.strokeRect(3, headH + 9, W - 6, VH - headH - 12);
+      x.globalAlpha = 1;
+      const y = VH * 0.6;
+      for (const s of [-1, 1]) {
+        const X = s < 0 ? 40 : W - 40,
+          q = on ? -s : s;
+        x.fillStyle = 'rgba(20,5,31,.75)';
+        dot(x, X, y, 26);
+        poly(x, on ? '#ff7ae3' : '#fff', X + q * 15, y, X - q * 8, y - 14, X - q * 8, y + 14);
+      }
+      tag(
+        on ? `Left is right: ${n}` : `Left and right swap in ${n}`,
+        W / 2,
+        VH * 0.6,
+        on ? 19 : 17,
+        '#ffb8f1',
+      );
+    }
+  }
+  const lockPic = () =>
+    (art.lockb ??= sheet(80, 92, (g) => {
+      g.translate(40, 50);
+      g.strokeStyle = RIM;
+      g.lineWidth = 17;
+      g.beginPath();
+      g.arc(0, -10, 19, Math.PI, 0);
+      g.lineTo(19, 2);
+      g.moveTo(-19, -10);
+      g.lineTo(-19, 2);
+      g.stroke();
+      g.strokeStyle = '#dfe5f2';
+      g.lineWidth = 10;
+      g.stroke();
+      g.fillStyle = RIM;
+      box(g, -35, -6, 70, 46, 12);
+      g.fillStyle = vert(g, -2, 36, '#ffe58a', '#d9820f');
+      box(g, -31, -2, 62, 38, 9);
+      g.fillStyle = RIM;
+      dot(g, 0, 14, 6.5);
+      g.fillRect(-3, 15, 6, 13);
+    }));
+  function drawTricks(w, at) {
+    const B = w.boss;
+    if (!B || B.dead) return;
+    const c = B.crash,
+      s = B.squeeze;
+    if (c) {
+      const k = Math.min(1, c.t / 20) * Math.min(1, (280 - c.t) / 30),
+        n = Math.min(1, c.t / 120),
+        X = (u) => W / 2 - 150 + u * 300,
+        Y = (u) => headH + 92 + (u < 0.45 ? -Math.sin(u * 9) * 14 : (u - 0.45) * 190) + Math.sin(u * 31) * 7;
+      x.globalAlpha = k;
+      x.strokeStyle = '#5c0a1c';
+      x.lineWidth = 11;
+      x.lineJoin = x.lineCap = 'round';
+      for (let p = 0; p < 2; p++) {
+        x.beginPath();
+        for (let i = 0; i <= 24 * n; i++) x.lineTo(X(i / 24), Y(i / 24));
+        x.stroke();
+        x.strokeStyle = '#ff4964';
+        x.lineWidth = 5.5;
+      }
+      poly(x, '#ff4964', X(n) - 11, Y(n) - 3, X(n) + 11, Y(n) - 3, X(n), Y(n) + 15);
+      x.globalAlpha = 1;
+    }
+    if (s) {
+      if (s.t < 100) {
+        x.fillStyle = `rgba(124,196,255,${(0.3 + 0.14 * Math.sin(s.t * 0.3)).toFixed(2)})`;
+        x.fillRect(0, headH, 26, VH);
+        x.fillRect(W - 26, headH, 26, VH);
+        for (const d of [0, 1]) {
+          const m = d ? W - 44 : 44,
+            z = d ? -1 : 1;
+          for (let i = 0; i < 4; i++)
+            poly(x, '#e8f3ff', m - z * 9, 150 + i * 110, m + z * 9, 162 + i * 110, m - z * 9, 174 + i * 110);
+        }
+      } else
+        for (const d of [-1, 1]) {
+          const e = s.x + d * s.g,
+            c = essay();
+          if ((d < 0 && e <= 0) || (d > 0 && e >= W)) continue;
+          const o = (((-w.cam * 0.0) % c.h) + c.h) % c.h;
+          for (let y = headH - o; y < VH; y += c.h) x.drawImage(c, d < 0 ? e - c.w : e, y, c.w, c.h);
+          x.fillStyle = '#1f6fc4';
+          x.fillRect(d < 0 ? e - 4 : e, headH, 4, VH);
+        }
+    }
+  }
+  const essay = () =>
+    note('essay' + W + S, () => {
+      const w = Math.min(W, 420),
+        h = 264,
+        c = sheet(w, h, (g) => {
+          g.fillStyle = '#f4f8ff';
+          g.fillRect(0, 0, w, h);
+          const l = [
+            'I fired my best employee.',
+            'It was me.',
+            'Then I hired a chair.',
+            'The chair closed a deal.',
+            'Here is what I learned:',
+            'Sit with it.',
+            'Agree?',
+            '...see more',
+          ];
+          for (let r = 0; r < 8; r++)
+            for (let k = 0; k < w / 190; k++)
+              say(
+                g,
+                false,
+                l[(r + k * 3) % 8],
+                12 + k * 196,
+                20 + r * 33,
+                13,
+                r % 4 ? 600 : 800,
+                r % 4 ? '#33475c' : '#1f6fc4',
+              );
+        });
+      c.w = w;
+      c.h = h;
+      return c;
+    });
+  const orbitPic = (k) =>
+    (art['orb' + k] ??= sheet(34, 34, (g) => {
+      g.translate(17, 17);
+      [
+        () => {
+          g.fillStyle = '#5c0a1c';
+          box(g, -14, -11, 28, 19, 9);
+          g.fillStyle = '#fff';
+          box(g, -12, -9, 24, 15, 7);
+          poly(g, '#fff', -5, 5, 3, 5, -4, 12);
+          for (const a of [-5, 0, 5]) {
+            g.fillStyle = '#ff3b5c';
+            dot(g, a, -1.5, 1.8);
+          }
+        },
+        () => {
+          g.scale(1.3, 1.3);
+          coin(g, 0, 0, 0);
+        },
+        () => {
+          g.rotate(0.5);
+          poly(g, '#ff8a3d', -4, 8, 0, 16, 4, 8);
+          poly(g, '#fff', 0, -14, 6, -3, 5, 9, -5, 9, -6, -3);
+          g.fillStyle = '#2fae6d';
+          dot(g, 0, -2, 2.6);
+        },
+        () => {
+          g.fillStyle = '#0b0f2a';
+          dot(g, 0, 0, 14);
+          g.fillStyle = '#ff3b6b';
+          heart(g, 0, 1, 7);
+        },
+        () => {
+          g.fillStyle = '#26075e';
+          box(g, -15, -10, 30, 20, 5);
+          g.fillStyle = '#fff';
+          box(g, -13, -8, 26, 16, 4);
+          g.fillStyle = '#c08bff';
+          dot(g, -7, -2, 3);
+          g.fillStyle = '#aab4c0';
+          g.fillRect(-1, -4, 11, 2.4);
+          g.fillRect(-1, 1, 8, 2.4);
+        },
+        () => {
+          g.fillStyle = '#4a5266';
+          g.beginPath();
+          g.roundRect(-11, -13, 22, 26, [11, 11, 2, 2]);
+          g.fill();
+          g.fillStyle = '#8d97ad';
+          g.beginPath();
+          g.roundRect(-9, -11, 18, 23, [9, 9, 1, 1]);
+          g.fill();
+          say(g, false, 'RIP', 0, -1, 8, 900, '#20263a', { al: 'center' });
+        },
+        () => {
+          g.strokeStyle = '#dfe5f2';
+          g.lineWidth = 3.5;
+          g.beginPath();
+          g.arc(0, -4, 6.5, Math.PI, 0);
+          g.stroke();
+          g.fillStyle = '#8a4a0c';
+          box(g, -12, -5, 24, 18, 4);
+          g.fillStyle = '#ffc628';
+          box(g, -10, -3, 20, 14, 3);
+          g.fillStyle = '#14051f';
+          dot(g, 0, 3, 2.8);
+        },
+        () => {
+          g.fillStyle = '#0c4555';
+          box(g, -14, -11, 28, 23, 6);
+          g.fillStyle = '#7be3f7';
+          box(g, -12, -9, 24, 19, 5);
+          g.fillStyle = '#0c2530';
+          dot(g, -5, 0, 2.8);
+          dot(g, 5, 0, 2.8);
+        },
+        () => {
+          g.fillStyle = '#14051f';
+          box(g, -15, -10, 30, 20, 5);
+          say(g, false, '{ }', 0, 0.5, 14, 900, '#ff7ae3', { al: 'center' });
+        },
+        () => {
+          g.fillStyle = '#0d3d73';
+          dot(g, 0, 0, 14);
+          g.fillStyle = '#fff';
+          dot(g, 0, 0, 12);
+          say(g, false, 'Agree?', 0, 0.5, 6.6, 900, '#1f6fc4', { al: 'center' });
+        },
+      ][k]();
+    }));
+  const AGENT = 0.46,
+    hidden = (w, B) => B.hide && w.tick - B.hide < 420; /* the real one takes its crown off while they mix */
   function drawBoss(w, at) {
+    bossBody(w, at);
+    if (w.boss) drawHazards(w, at);
+  }
+  function bossBody(w, at) {
     const B = w.boss,
       b = w.birds[0];
     if (!B || w.mega?.k === 'grass') return;
     const d = BOSSES[B.k],
-      t = save.set.calm ? 0 : clock,
+      calm = save.set.calm,
+      t = calm ? 0 : clock,
       hit = w.tick - B.hit,
+      rage = !!B.rage,
       y = at(w.cam + B.h) + Math.sin(t * 2.2) * 5,
-      rage = B.hp <= B.max * 0.4,
-      k = B.dead && !B.fled ? Math.max(0, 1 - B.dead / 140) : 1;
+      k = B.dead && !B.fled ? Math.max(0, 1 - Math.max(0, B.dead - 90) / 45) : 1;
     if (k <= 0) return;
-    const z = 0.86 * (1 + (hit < 12 ? 0.12 * (1 - hit / 12) : 0)) * (0.3 + 0.7 * k);
+    drawPull(w, at);
+    drawTricks(w, at);
+    const u = Math.max(0, Math.min(1, (B.t - 70) / 110)),
+      z =
+        (B.k === 7 ? AGENT : 0.94) *
+        (1 + (calm ? 0 : (1 - u) * 0.9)) *
+        (1 + (hit < 12 ? 0.12 * (1 - hit / 12) : 0)) *
+        (1 + (rage && !calm ? 0.04 * Math.sin(t * 9) : 0)) *
+        (0.2 + 0.8 * k);
+    const orbit = (front) => {
+      if (B.dead || B.down || B.k === 7 || (calm && front)) return;
+      for (let i = 0; i < 5; i++) {
+        const a = t * (rage ? 2.4 : 1.2) + (i * TAU) / 5,
+          s = Math.sin(a);
+        if (s > 0 !== front) continue;
+        const q = 26 + s * 6;
+        x.globalAlpha = 0.75 + 0.25 * s;
+        x.drawImage(orbitPic(B.k), Math.cos(a) * 92 - q / 2, s * 20 + 12 - q / 2, q, q);
+      }
+      x.globalAlpha = 1;
+    };
     x.save();
     x.translate(B.x + (B.dead || hit < 10 ? Math.sin(clock * 70) * 4 : 0), y);
-    if (!B.dead && !save.set.calm) {
-      x.globalAlpha = rage ? 0.34 : 0.2;
-      rays(0, 0, 10, 120, rage ? '#ff3b5c' : d.c, t * 0.4);
+    if (!B.dead && !calm && B.k !== 7) {
+      x.globalAlpha = B.down ? 0 : rage ? 0.36 : 0.2;
+      rays(0, 0, 10, rage ? 150 : 125, rage ? '#ff3b5c' : d.c, t * (rage ? 0.9 : 0.4));
       x.globalAlpha = 1;
     }
     x.scale(z, z);
-    x.rotate(B.dead && !B.fled ? B.dead * 0.02 : Math.sin(t * 1.4) * 0.05);
+    orbit(false);
+    x.rotate(
+      B.down
+        ? Math.min(1, (170 - B.down) / 40) * 1.25
+        : B.dead && !B.fled
+          ? Math.sin(B.dead * 0.35) * 0.12 + B.dead * 0.004
+          : Math.sin(t * (rage ? 5 : 1.4)) * 0.05,
+    );
     x.drawImage(bossArt(B.k), -100, -92, 200, 180);
     for (const [X, Y, r, q] of d.eyes) {
       const dx = b.x - B.x - X,
@@ -4258,8 +6327,16 @@
         m = Math.hypot(dx, dy) || 1;
       x.fillStyle = RIM;
       dot(x, X, Y, r + 2.5);
-      x.fillStyle = B.stun > 0 ? '#c9efff' : '#fffbe0';
+      x.fillStyle = B.stun > 0 ? '#c9efff' : rage ? '#ffe27a' : '#fffbe0';
       dot(x, X, Y, r);
+      if (B.dead || B.down) {
+        x.strokeStyle = '#14051f';
+        x.lineWidth = 3.5;
+        x.lineCap = 'round';
+        trail(x, X - r * 0.5, Y - r * 0.5, X + r * 0.5, Y + r * 0.5);
+        trail(x, X + r * 0.5, Y - r * 0.5, X - r * 0.5, Y + r * 0.5);
+        continue;
+      }
       x.fillStyle = rage ? '#ff2d50' : d.c;
       dot(x, X + (dx / m) * (r - q - 1), Y + (dy / m) * (r - q - 1), q + 1);
       x.fillStyle = '#14051f';
@@ -4267,6 +6344,22 @@
       x.fillStyle = '#fff';
       dot(x, X - r * 0.3, Y - r * 0.35, r * 0.17);
     }
+    if (B.k === 7 && !B.dead && !hidden(w, B)) {
+      x.save();
+      crownOn(x, -62, 0.8);
+      x.restore();
+    }
+    if (rage && !B.dead) {
+      const v = x.globalAlpha;
+      for (let i = 0; i < 4; i++) {
+        const p = ((calm ? 0.4 : t * 1.5) + i * 0.25) % 1,
+          s = i % 2 ? 1 : -1;
+        x.globalAlpha = 0.75 * (1 - p);
+        x.fillStyle = '#fff';
+        dot(x, s * (58 + p * 38), -46 - p * 30 - (i > 1 ? 10 : 0), 6 + p * 9);
+      }
+      x.globalAlpha = v;
+    } /* steam */
     if (hit < 6) {
       x.globalAlpha = 0.55;
       x.globalCompositeOperation = 'lighter';
@@ -4274,55 +6367,359 @@
       x.globalCompositeOperation = 'source-over';
       x.globalAlpha = 1;
     }
+    orbit(true);
     x.restore();
-    if (B.stun > 0) tag('Frozen', B.x, y + 66, 14, '#bdeeff');
-    else if (B.t > 130 && B.t < 330) tag(d.say, B.x, y + 74, 15, '#fff');
-  }
-  function drawFlying(w, at) {
-    for (const s of w.drops) {
-      if (s.t < 110) {
-        const a = save.set.calm ? 0.28 : 0.18 + 0.16 * Math.sin(s.t * 0.35);
-        x.fillStyle = `rgba(255,45,80,${a.toFixed(3)})`;
-        x.fillRect(s.x - 28, headH, 56, VH);
-        x.fillStyle = '#ff3b5c';
-        x.fillRect(s.x - 28, headH, 2, VH);
-        x.fillRect(s.x + 26, headH, 2, VH);
-        const y = headH + 118;
-        poly(x, '#ff3b5c', s.x, y - 17, s.x + 19, y + 15, s.x - 19, y + 15);
-        x.fillStyle = '#fff';
-        x.fillRect(s.x - 2, y - 6, 4, 11);
-        dot(x, s.x, y + 9, 2.3);
-        continue;
+    if (!B.dead)
+      for (const c of B.decoys || []) {
+        const h = w.tick - c.hit,
+          q = AGENT * (1 + (h < 10 ? 0.15 : 0)),
+          Y = at(w.cam + c.h) + Math.sin(t * 2.2 + c.slot * 1.7) * 5;
+        x.save();
+        x.translate(c.x + (h < 14 ? Math.sin(clock * 60) * 5 : 0), Y);
+        x.scale(q, q);
+        x.drawImage(bossArt(7), -100, -92, 200, 180);
+        for (const [X, V, r, p] of d.eyes) {
+          x.fillStyle = RIM;
+          dot(x, X, V, r + 2.5);
+          x.fillStyle = rage ? '#ffe27a' : '#fffbe0';
+          dot(x, X, V, r);
+          x.fillStyle = rage ? '#ff2d50' : '#14051f';
+          dot(x, X, V + 3, p);
+        }
+        x.restore();
       }
-      const y = at(s.y);
-      if (y > VH + 60) continue;
-      x.fillStyle = 'rgba(255,90,60,.3)';
-      x.fillRect(s.x - 16, y - 130, 32, 130);
-      x.drawImage(
-        (art.drop ??= sheet(76, 76, (g) => {
-          g.translate(38, 38);
-          ball(g, 0, 0, 31, 31, '#ffb36b', '#b3202f');
-          g.fillStyle = '#fff';
-          g.beginPath();
-          g.arc(0, -2, 13, Math.PI, TAU);
-          g.lineTo(16, 11);
-          g.lineTo(-16, 11);
-          g.fill();
-          dot(g, 0, 15, 4.5);
-          g.fillStyle = '#ffd34d';
-          dot(g, 14, -15, 8);
-          g.fillStyle = RIM;
-          g.font = '800 11px "Libre Franklin",sans-serif';
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.fillText('1', 14, -14.5);
-        })),
-        s.x - 38,
-        y - 38,
-        76,
-        76,
-      );
+    for (const c of B.kids || []) {
+      const h = w.tick - c.hit,
+        q = 0.5 * (1 + (h < 10 ? 0.2 : 0)) * Math.min(1, c.t / 20 + 0.3),
+        Y = at(w.cam + c.h);
+      x.save();
+      x.translate(c.x, Y);
+      x.scale(q, q);
+      x.rotate(Math.sin(t * 3 + c.s) * 0.12);
+      x.drawImage(bossArt(2), -100, -92, 200, 180);
+      for (const [X, V, r, p] of d.eyes) {
+        x.fillStyle = '#fffbe0';
+        dot(x, X, V, r);
+        x.fillStyle = '#ff2d50';
+        dot(x, X, V + 2, p);
+      }
+      x.restore();
     }
+    const e = B.yell && w.tick - B.yell.at;
+    if (B.stun > 0) tag('Frozen', B.x, y + 72, 14, '#bdeeff');
+    else if (!B.dead && B.crash && B.crash.t < 250)
+      tag(
+        B.crash.t < 120 ? 'Crash in ' + Math.ceil((120 - B.crash.t) / 40) : 'Climb!',
+        B.x,
+        y + 80,
+        20,
+        B.crash.t < 120 ? '#ffb3bf' : '#ffe27a',
+      );
+    else if (!B.dead && !B.down && e < 120 && B.yell)
+      tag(B.yell.t, B.x, y + 78, 15.5, rage ? '#ffb3bf' : '#fff');
+  }
+
+  PAINT.push(
+    (g) => {
+      /* The Coin Reaper: a hood, a cracked coin for a face, and a scythe that is a chart */
+      g.save();
+      g.translate(66, -6);
+      g.rotate(0.16);
+      g.fillStyle = RIM;
+      box(g, -6, -66, 12, 146, 6);
+      g.fillStyle = '#8a5a2c';
+      box(g, -3, -63, 6, 140, 3);
+      shape(g, '#dfe5f2', 4, 2, -66, -20, -80, -58, -66, -34, -62, -8, -50, 2, -50);
+      g.restore();
+      g.beginPath();
+      g.moveTo(0, -82);
+      g.bezierCurveTo(56, -74, 66, -10, 62, 66);
+      g.lineTo(44, 54);
+      g.lineTo(26, 70);
+      g.lineTo(6, 56);
+      g.lineTo(-14, 70);
+      g.lineTo(-34, 54);
+      g.lineTo(-62, 66);
+      g.bezierCurveTo(-66, -10, -56, -74, 0, -82);
+      g.closePath();
+      g.fillStyle = vert(g, -82, 70, '#5b4a86', '#2f2150', '#150b2c');
+      g.lineWidth = 9;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.fill();
+      g.fillStyle = '#0c0618';
+      g.beginPath();
+      g.ellipse(0, -12, 45, 46, 0, 0, TAU);
+      g.fill();
+      ball(g, 0, -10, 38, 38, '#ffe58a', '#d9820f');
+      g.strokeStyle = '#a85d08';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(0, -10, 31, 0, TAU);
+      g.stroke();
+      g.strokeStyle = '#7a3d04';
+      g.lineWidth = 2.6;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(9, -47);
+      g.lineTo(3, -37);
+      g.lineTo(10, -31);
+      g.lineTo(5, -24);
+      g.stroke();
+      g.fillStyle = RIM;
+      box(g, -17, 6, 34, 11, 4);
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = '#fff';
+        g.fillRect(-14 + i * 7.4, 7.5, 5.4, 8);
+      }
+      brows(g, 14, -27, 8);
+      [
+        [-38, 30, '#ff4964', 18],
+        [-26, 38, '#2fce7f', 12],
+        [-14, 32, '#ff4964', 20],
+      ].forEach(([X, Y, c, h]) => {
+        g.fillStyle = c;
+        g.fillRect(X + 3, Y - 5, 2, h + 10);
+        g.fillRect(X, Y, 8, h);
+      });
+    },
+    (g) => {
+      /* The Padlock Prophet: a giant lock with a beard. His own shackle is open. */
+      g.lineCap = 'round';
+      g.strokeStyle = RIM;
+      g.lineWidth = 25;
+      const s = () => {
+        g.beginPath();
+        g.moveTo(-32, -14);
+        g.lineTo(-32, -42);
+        g.arc(0, -42, 32, Math.PI, 0);
+        g.lineTo(32, -34);
+        g.stroke();
+      };
+      s();
+      g.strokeStyle = '#aeb9d2';
+      g.lineWidth = 16;
+      s();
+      g.strokeStyle = '#eef2fb';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(-2, -42, 34, Math.PI * 1.05, Math.PI * 1.5);
+      g.stroke();
+      g.beginPath();
+      g.roundRect(-58, -24, 116, 78, 18);
+      g.fillStyle = vert(g, -24, 54, '#ffe58a', '#e79a1c', '#8a4a0c');
+      g.lineWidth = 10;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,.35)';
+      box(g, -48, -18, 96, 8, 4);
+      for (const [X, Y] of [
+        [-47, -13],
+        [47, -13],
+      ]) {
+        g.fillStyle = '#8a4a0c';
+        dot(g, X, Y, 4);
+      }
+      g.strokeStyle = '#7a3d04';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(50, 20);
+      g.lineTo(40, 26);
+      g.lineTo(44, 34);
+      g.lineTo(34, 42);
+      g.stroke();
+      shape(
+        g,
+        vert(g, 16, 84, '#ffffff', '#c9c3e6'),
+        4.5,
+        -40,
+        18,
+        -20,
+        14,
+        0,
+        20,
+        20,
+        14,
+        40,
+        18,
+        34,
+        48,
+        20,
+        58,
+        12,
+        80,
+        0,
+        66,
+        -12,
+        82,
+        -20,
+        58,
+        -36,
+        48,
+      );
+      g.fillStyle = RIM;
+      g.beginPath();
+      g.ellipse(0, 31, 15, 8, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = '#e2304f';
+      g.beginPath();
+      g.ellipse(0, 34, 9, 4, 0, 0, TAU);
+      g.fill();
+      brows(g, 22, -14, 12, '#f4f0ff');
+    },
+    (g) => {
+      /* The Agent Swarm: one of many robots with a tie */
+      g.strokeStyle = RIM;
+      g.lineWidth = 9;
+      g.lineCap = 'round';
+      trail(g, 0, -50, 0, -66);
+      g.strokeStyle = '#bfefff';
+      g.lineWidth = 4;
+      trail(g, 0, -50, 0, -66);
+      ball(g, 0, -70, 8, 8, '#ffb3bf', '#e2304f');
+      for (const s of [-1, 1]) {
+        ball(g, s * 66, -4, 12, 18, '#bfefff', '#1b7f99');
+      }
+      g.beginPath();
+      g.roundRect(-62, -50, 124, 88, 26);
+      g.fillStyle = vert(g, -50, 38, '#d9f8ff', '#5cc9e6', '#17708c');
+      g.lineWidth = 10;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.fill();
+      g.beginPath();
+      g.roundRect(-50, -38, 100, 58, 18);
+      g.fillStyle = '#0c2530';
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,.4)';
+      box(g, -46, -46, 92, 6, 3);
+      g.strokeStyle = '#7be3f7';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(-14, 8);
+      g.lineTo(-7, 13);
+      g.lineTo(0, 8);
+      g.lineTo(7, 13);
+      g.lineTo(14, 8);
+      g.stroke();
+      shape(g, '#e2304f', 4, -9, 38, 9, 38, 6, 48, 13, 70, 0, 82, -13, 70, -6, 48);
+    },
+    (g) => {
+      /* The Vibe Coder: hood up, headphones on, has never read the code */
+      shape(g, vert(g, 20, 82, '#ff7ae3', '#8f1c8c'), 6, -74, 82, -58, 36, -20, 24, 20, 24, 58, 36, 74, 82);
+      g.beginPath();
+      g.moveTo(0, -80);
+      g.bezierCurveTo(62, -78, 66, -10, 52, 40);
+      g.quadraticCurveTo(0, 62, -52, 40);
+      g.bezierCurveTo(-66, -10, -62, -78, 0, -80);
+      g.fillStyle = vert(g, -80, 50, '#ff9bea', '#d13bb0', '#7a1a78');
+      g.lineWidth = 9;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.fill();
+      ball(g, 0, -8, 40, 42, '#ffe0c2', '#d99a6c');
+      g.fillStyle = '#4a2a63';
+      g.beginPath();
+      g.moveTo(-40, -18);
+      g.quadraticCurveTo(-30, -54, 6, -52);
+      g.quadraticCurveTo(38, -48, 40, -20);
+      g.quadraticCurveTo(20, -40, 8, -28);
+      g.quadraticCurveTo(-12, -42, -40, -18);
+      g.fill();
+      g.strokeStyle = RIM;
+      g.lineWidth = 11;
+      g.beginPath();
+      g.arc(0, -14, 54, Math.PI * 1.08, Math.PI * 1.92);
+      g.stroke();
+      g.strokeStyle = '#8dffb6';
+      g.lineWidth = 5;
+      g.stroke();
+      for (const s of [-1, 1]) ball(g, s * 54, -2, 13, 20, '#c9ffe0', '#1c9a5b');
+      g.fillStyle = RIM;
+      box(g, -15, 14, 30, 10, 5);
+      g.fillStyle = '#fff';
+      box(g, -12, 15, 24, 4, 2);
+      g.fillStyle = RIM;
+      box(g, -42, 42, 84, 42, 6);
+      g.fillStyle = '#2a2d42';
+      box(g, -38, 46, 76, 35, 4);
+      say(g, false, '</>', 0, 64, 20, 900, '#8dffb6', { al: 'center' });
+    },
+    (g) => {
+      /* The Thought Leader: silver quiff, mint blazer, bow tie, a microphone that is never off */
+      shape(
+        g,
+        vert(g, 34, 84, '#8ff0d0', '#2a9d86', '#0f4d48'),
+        6,
+        -76,
+        84,
+        -60,
+        44,
+        -22,
+        32,
+        22,
+        32,
+        60,
+        44,
+        76,
+        84,
+      );
+      shape(g, '#fff', 3, -20, 34, 20, 34, 0, 70);
+      shape(g, '#ffc628', 3.5, -20, 42, 0, 50, 20, 42, 20, 62, 0, 54, -20, 62);
+      dot2(g, RIM, 0, 52, 5.5);
+      dot2(g, '#ffc628', 0, 52, 3.5);
+      ball(g, 0, -10, 47, 50, '#b9794f', '#6e3d22');
+      for (const s of [-1, 1]) ball(g, s * 48, -4, 8, 12, '#b9794f', '#6e3d22', 3.5);
+      g.beginPath();
+      g.moveTo(-49, -22);
+      g.lineTo(-50, -52);
+      g.bezierCurveTo(-44, -74, -14, -68, -6, -78);
+      g.bezierCurveTo(8, -98, 46, -92, 58, -72);
+      g.bezierCurveTo(48, -70, 54, -46, 49, -22);
+      g.bezierCurveTo(42, -44, 20, -50, 0, -46);
+      g.bezierCurveTo(-20, -46, -42, -46, -49, -22);
+      g.fillStyle = vert(g, -92, -20, '#ffffff', '#c9c3e6', '#7d74a8');
+      g.lineWidth = 6;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.fill();
+      g.strokeStyle = '#8f86b8';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(-30, -58);
+      g.quadraticCurveTo(4, -60, 28, -80);
+      g.moveTo(-6, -54);
+      g.quadraticCurveTo(20, -58, 42, -74);
+      g.stroke();
+      g.fillStyle = RIM;
+      g.beginPath();
+      g.moveTo(-28, 8);
+      g.quadraticCurveTo(0, 14, 28, 8);
+      g.quadraticCurveTo(24, 34, 0, 34);
+      g.quadraticCurveTo(-24, 34, -28, 8);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.moveTo(-23, 12);
+      g.quadraticCurveTo(0, 17, 23, 12);
+      g.quadraticCurveTo(18, 24, 0, 24);
+      g.quadraticCurveTo(-18, 24, -23, 12);
+      g.fill();
+      g.strokeStyle = RIM;
+      g.lineWidth = 5;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(49, -2);
+      g.quadraticCurveTo(52, 24, 34, 24);
+      g.stroke();
+      dot(g, 32, 24, 5.5);
+      brows(g, 18, -30, 9, '#efeaff');
+    },
+  );
+  function drawFlying(w, at) {
+    drawWalls(w, at);
+    drawMoves(w, at);
     for (const s of w.bolts) {
       if (s.t < 0) continue;
       const y = at(s.y);
@@ -4433,6 +6830,8 @@
     box(x, X, y, bw * B.shown, 11, 5);
     x.fillStyle = '#ff2d50';
     if (v > 0) box(x, X, y, Math.max(8, bw * v), 11, 5);
+    x.fillStyle = '#fff';
+    if (!B.rage) x.fillRect(X + bw / 2 - 1, y - 1, 2.5, 13);
     x.fillStyle = 'rgba(255,255,255,.35)';
     if (v > 0) x.fillRect(X + 4, y + 2, Math.max(0, bw * v - 8), 2.5);
     tag(d.name, W / 2, y - 9, 14, '#ffe9a8');
@@ -4570,7 +6969,16 @@
       q.keyOpen = o;
       q.keyBold = b;
       q.keyWide = q.w;
-      q.key = q.kind + q.p + '|' + q.n + (q.text || '') + (o ? 1 : 0) + q.w + b;
+      q.key =
+        q.kind +
+        (q.kind === 'bossy' ? q.h : q.p) +
+        '|' +
+        q.n +
+        (q.text || '') +
+        (q.label || '') +
+        (o ? 1 : 0) +
+        q.w +
+        b;
     }
     return q.key;
   };
@@ -4691,7 +7099,8 @@
       g.fillStyle = INK;
       box(g, w - 64, 56, 57, 19, px ? 0 : 9.5);
       T(m[3], w - 35.5, 66, 8.4, 800, '#fff', { al: 'center', room: 52 });
-    } else if (kind === 'more') {
+    } else if (kind === 'bossy') bossCard(g, q);
+    else if (kind === 'more') {
       if (q.open)
         folded(q.text, TYPE, w - 18).forEach((t, i) =>
           T(t, 9, 13.5 + i * LEAD, TYPE, 600, INK, { room: w - 14 }),
@@ -4699,7 +7108,10 @@
       else {
         g.fillStyle = BLUE;
         g.fillRect(0, 0, w, h);
-        T('Show more', w / 2, h / 2 + 0.5, 11.5, 800, '#fff', { al: 'center' });
+        T(q.label || 'Show more', w / 2, h / 2 + 0.5, q.label && w < 170 ? 10.4 : 11.5, 800, '#fff', {
+          al: 'center',
+          room: w - 56,
+        });
         g.strokeStyle = '#fff';
         g.lineWidth = 2;
         g.lineCap = g.lineJoin = 'round';
@@ -5742,6 +8154,7 @@
   function timeline(w, cam, still) {
     /* the posts on the screen, then everything between them */
     const at = (y) => VH - (y - cam);
+    if (!still) feedLines(w, at);
     for (const q of w.posts) {
       const y =
         at(q.top) +
@@ -5767,7 +8180,11 @@
         const k = (w.tick - q.open) / 16,
           e = 1 + 0.12 * Math.sin(k * Math.PI);
         x.drawImage(c, q.x - ((e - 1) * q.w) / 2, y, q.w * e, 24 + (q.h - 24) * k);
+      } else if (w.tick - q.flip < 16 && !save.set.calm) {
+        const k = ease((w.tick - q.flip) / 16);
+        x.drawImage(c, q.x + (q.w * (1 - k)) / 2, y, q.w * k, q.h);
       } else put(c, q.x, y, q.w, q.h);
+      if (q.zap || q.good || q.lock !== undefined) postMarks(w, q, y);
       if (q.kind === 'poll') {
         const [, n] = POSTS[q.p][3].args[1 + q.n].split(/:(?=\d+$)/),
           k = Math.min(1, q.poll / 280),
@@ -7282,12 +9699,27 @@
     const w = world,
       b = w.birds[0],
       n = b.score;
-    let title = 'Eaten!',
+    const practice = w.trial !== undefined;
+    let title = practice ? (w.bosses ? 'You beat it!' : 'Practice') : 'Eaten!',
       note = '',
       gain = w.coins,
       l2 = mode === 'daily' ? 'Best today' : 'Best',
       right;
-    {
+    if (practice) {
+      w.kept = true;
+      right = n;
+      note = 'Practice fights do not count.';
+      result = {
+        n,
+        day: false,
+        top: false,
+        posts: b.high,
+        combo: w.best,
+        bosses: w.bosses,
+        diff: w.diff,
+        from: 'oCard',
+      };
+    } else {
       const m = medalFor(n);
       if (m) gain += m[4];
       const day = mode === 'daily',
@@ -7537,6 +9969,7 @@
       from = Math.max(0, to - 760);
     return {
       seed: w.seed,
+      trial: w.trial,
       mode: w.mode,
       hero: w.hero,
       hand: w.hand,
@@ -7696,6 +10129,8 @@
   function reload(E) {
     const R = E.R,
       w = mkWorld(R.mode, R.seed);
+    w.trial = R.trial;
+    w.nextBoss = R.trial === undefined ? FIRST : 3;
     w.hero = R.hero;
     w.hand = R.hand;
     w.diff = R.diff;
@@ -8203,7 +10638,7 @@
         q.lx = q.x;
         q.ly = q.y;
       }
-    for (const q of w.posts) if (q.vx) q.lx = q.x;
+    for (const q of w.posts) if (q.vx || q.move) q.lx = q.x;
     if (w.pal) {
       w.pal.lx = w.pal.x;
       w.pal.ly = w.pal.y;
@@ -8240,7 +10675,7 @@
           mix(q, 'x', q.lx);
           mix(q, 'y', q.ly);
         }
-    for (const q of w.posts) if (q.vx && q.lx !== undefined) mix(q, 'x', q.lx);
+    for (const q of w.posts) if ((q.vx || q.move) && q.lx !== undefined) mix(q, 'x', q.lx);
     if (w.pal?.lx !== undefined) {
       mix(w.pal, 'x', w.pal.lx);
       mix(w.pal, 'y', w.pal.ly);
@@ -8291,9 +10726,9 @@
       const a = world?.act || 0;
       chores.unshift(() => scenery(a % 5));
       chores.push(
-        () => bossArt(a % 5),
+        () => bossArt(bossAt(world, a)),
         () => scenery((a + 1) % 5),
-        () => bossArt((a + 1) % 5),
+        () => bossArt(bossAt(world, a + 1)),
       );
     }
     for (const k in ACTS) chores.push(() => icon(k));
@@ -9425,8 +11860,59 @@
     }
     if (e === 'boss') {
       const d = BOSSES[B.k];
-      banner = { small: 'Boss fight', big: d.name, t: 0, len: 1.6, c: '#ff8a9d' };
+      banner = { small: 'Boss fight', big: d.name, sub: d.tip, t: 0, len: 2.7, c: '#ff8a9d' };
       shake = 1;
+      flash = 0.12;
+    }
+    if (e === 'slam') {
+      shake = 1;
+      fly(26, ['#fff', BOSSES[B.k].c], B.x, VH - B.h + 60, 300);
+    }
+    if (e === 'rage' && at) {
+      if (!calm) {
+        freeze = 0.12;
+        slow = 0.5;
+      }
+      shake = 1;
+      flash = 0.14;
+      fly(40, ['#ff3b5c', '#ff8a3d', '#fff'], ...at, 380);
+      banner = { small: 'Half health', big: RAGE[B.k], t: 0, len: 1.2, c: '#ff8a9d' };
+    }
+    if ((e === 'split' || e === 'kid') && at) fly(24, ['#8dffb6', '#fff', '#3bb32e'], ...at, 300);
+    if (e === 'fakeout' && at) {
+      if (!calm) {
+        freeze = 0.13;
+        slow = 0.6;
+      }
+      shake = 1;
+      fly(50, ['#ffd34d', '#ff8a3d', '#fff'], ...at, 400);
+      banner = { small: 'It is official', big: 'Bitcoin is dead', t: 0, len: 1.35, c: '#ff8a9d' };
+    }
+    if (e === 'rise' && at) {
+      shake = 1;
+      flash = 0.18;
+      fly(50, ['#3ee08f', '#ffd34d', '#fff'], ...at, 420);
+      banner = { small: 'Wait', big: "We're so back", t: 0, len: 1.6, c: '#8dffb6' };
+    }
+    if (e === 'cooked') {
+      shake = 0.5;
+      banner = {
+        small: 'Assume it is unsafe',
+        big: B ? CIPHER[B.bad] + (B.bad ? ' are' : ' is') + ' cooked' : '',
+        t: 0,
+        len: 1.1,
+        c: '#ff8a9d',
+      };
+    }
+    if (e === 'boom' && at) {
+      shake = 0.7;
+      const a = B.dead * 2.4;
+      fly(22, ['#ffd34d', '#ff8a3d', '#fff'], at[0] + Math.cos(a) * 46, at[1] + Math.sin(a) * 34, 320);
+    }
+    if (e === 'blast' && at) {
+      shake = 1;
+      flash = 0.2;
+      fly(70, ['#ffd34d', BOSSES[B.k].c, '#fff', '#ff8a3d'], ...at, 520);
     }
     if (e === 'bosshit' && at) {
       if (!calm) freeze = 0.045;
@@ -9443,7 +11929,7 @@
       fly(60, ['#ffd34d', BOSSES[B.k].c, '#fff', '#ff8a3d'], ...at, 420);
       const a = world.act + 1;
       chores.unshift(() => scenery(a % 5));
-      chores.push(() => bossArt(a % 5));
+      chores.push(() => bossArt(bossAt(world, a)));
     }
     if (e === 'act') {
       const a = world.act;
@@ -9719,7 +12205,7 @@
               sign(g, 'bolt');
             }),
             'Bolts',
-            'Grab them in a boss fight. Each one hits the boss.',
+            'Grab them in a boss fight. Each one hits the boss. At half health a boss gets angry, and faster.',
           ],
           ...BOSSES.map((B, k) => [boss(k), B.name, B.how]),
         ],
@@ -9811,6 +12297,18 @@
     $('help').firstElementChild.scrollTop = 0;
     $('hpX').focus({ preventScroll: true });
   }
+  const RAGE = [
+    'He is not mad',
+    'Everything must go',
+    'It will not stop',
+    'It sees you',
+    'All of it. Now.',
+    'We are so back',
+    'Nothing is safe',
+    'More agents!',
+    'Ship it anyway',
+    'Humbled and loud',
+  ];
   function askCard() {
     /* the world waits while you choose */
     state = 'pick';
@@ -10399,6 +12897,7 @@
     if (!UP.includes(e.code) || e.target.closest?.('button,input')) return;
     e.preventDefault();
     if (state === 'menu' && !$('menu').hidden) {
+      trial = undefined;
       mode = 'classic';
       go();
     } else {
@@ -10409,6 +12908,7 @@
   $('modes').onclick = (e) => {
     const k = e.target.closest('[data-m]')?.dataset.m;
     if (k) {
+      trial = undefined;
       mode = k;
       go();
     }
