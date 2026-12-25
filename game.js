@@ -112,7 +112,9 @@
     );
   };
   const fitK = (w) =>
-    W > 400 ? (w - LEFT - 9) / IN : (w - 16) / IN; /* on a wide timeline a picture starts under the words, as in a real feed */
+    W > 400
+      ? (w - LEFT - 9) / IN
+      : (w - 16) / IN; /* on a wide timeline a picture starts under the words, as in a real feed */
   const cardW = (p) => (POSTS[p][3] ? BIGW : PLAINW);
   const words1 = (p, w) => folded(POSTS[p][1], TYPE, w - LEFT - 9);
   const tall = (p, w = cardW(p)) => {
@@ -132,7 +134,8 @@
     BARKS = LINES('barks').map((q) => q[0]);
   let STEPW = 190;
   const STEPL = 11.8,
-    stepRows = (t, n) => folded(t, TYPE, STEPW - (n === 1 ? 40 : 36), n === 1 ? 1.09 : 1); /* a post in a thread */
+    stepRows = (t, n) =>
+      folded(t, TYPE, STEPW - (n === 1 ? 40 : 36), n === 1 ? 1.09 : 1); /* a post in a thread */
 
   const MORE = {
     chart: [
@@ -164,14 +167,24 @@
       'Results may vary. Mine did not exist.',
       "I'm typing this from my car.",
     ],
-    quote: ['I deleted my reply. Then I framed it.', 'We are in the same room.', 'He is my dentist.', 'I also wrote the first post.'],
+    quote: [
+      'I deleted my reply. Then I framed it.',
+      'We are in the same room.',
+      'He is my dentist.',
+      'I also wrote the first post.',
+    ],
     panes: [
       'One of them is a real person. Help him.',
       'The top left one is mining something.',
       "They voted. I'm not the boss now.",
       'The fan noise is a lifestyle.',
     ],
-    boxes: ['The arrows cost extra.', 'Box 3 is my cousin.', 'It fell over while I drew it.', 'This took four consultants.'],
+    boxes: [
+      'The arrows cost extra.',
+      'Box 3 is my cousin.',
+      'It fell over while I drew it.',
+      'This took four consultants.',
+    ],
   }; /* behind Show more, by what the post shows */
   const mkBird = () => ({
     x: W / 2,
@@ -219,6 +232,23 @@
       foes: [],
       shots: [],
       gifts: [],
+      hero: mine().id,
+      diff: save.set.diff,
+      said: {},
+      act: 0,
+      boss: null,
+      nextBoss: 26,
+      bosses: 0,
+      bolts: [],
+      drops: [],
+      ult: 0,
+      ults: 0,
+      shout: null,
+      perk: {},
+      choice: null,
+      extra: 0,
+      net: 0,
+      fx: { lurk: 0, slow: 0 },
       on: { mute: 0, reply: 0, note: 0, trending: 0, follow: 0 },
       shield: false,
       saved: false,
@@ -260,7 +290,8 @@
       gap = 18 + Math.min(16, i * 0.25),
       low0 = w.top;
     const wide = W > 400,
-      near = (x, cw, d) => Math.max(3, Math.min(W - cw - 3, Math.max(w.last - cw / 2 - d, Math.min(w.last - cw / 2 + d, x))));
+      near = (x, cw, d) =>
+        Math.max(3, Math.min(W - cw - 3, Math.max(w.last - cw / 2 - d, Math.min(w.last - cw / 2 + d, x))));
     const place = (cw, h) => {
       if (wide) {
         const s = r() < 0.5 ? -1 : 1,
@@ -291,7 +322,8 @@
         dir = w.stairs % 2 ? -1 : 1;
       w.top += h + 18;
       const span = Math.min(W - cw, wide ? 420 : W);
-      if (n === 1) w.stair = wide ? Math.max(0, Math.min(W - cw - span, w.last - cw / 2 - (dir > 0 ? 0 : span))) : 0;
+      if (n === 1)
+        w.stair = wide ? Math.max(0, Math.min(W - cw - span, w.last - cw / 2 - (dir > 0 ? 0 : span))) : 0;
       const x = w.stair + span * (dir > 0 ? (n - 1) / 4 : 1 - (n - 1) / 4);
       add({ kind: 'step', x, w: cw, h, top: w.top, text: s[n], who: s[0], n, th: w.stairs });
       w.last = x + cw / 2;
@@ -311,7 +343,9 @@
       gifts(w, i, r);
       return;
     }
-    while (i < 7 ? kind : kind && !['thread', 'poll', 'ad', 'article'].includes(kind) && tall(p) > REACH * 1.5) {
+    while (
+      i < 7 ? kind : kind && !['thread', 'poll', 'ad', 'article'].includes(kind) && tall(p) > REACH * 1.5
+    ) {
       p = w.deck[w.next++ % w.deck.length];
       kind = POSTS[p][3]?.kind || '';
     }
@@ -336,7 +370,17 @@
       w.top += h + gap;
       const [L, R] = pair(cw);
       for (const k of [0, 1])
-        add({ kind, p, x: !!k !== flip ? R : L, w: cw, h, top: w.top, n: k, win: v[k] >= v[1 - k] && !(v[0] === v[1] && k), poll: 0 });
+        add({
+          kind,
+          p,
+          x: !!k !== flip ? R : L,
+          w: cw,
+          h,
+          top: w.top,
+          n: k,
+          win: v[k] >= v[1 - k] && !(v[0] === v[1] && k),
+          poll: 0,
+        });
       w.last = (L + R + cw) / 2;
     } else if (kind === 'ad') {
       const cw = 184,
@@ -416,7 +460,14 @@
         b = Math.max(...row.map((q) => q.x + q.w));
       if (w.top - low0 > REACH - 12) {
         const m = w.posts.filter((q) => q.i === i - 1 && q.kind === 'more');
-        sides(w, r, i - 1, Math.min(a, ...m.map((q) => q.x)), Math.max(b, ...m.map((q) => q.x + q.w)), low0 + (w.top - low0) * 0.52);
+        sides(
+          w,
+          r,
+          i - 1,
+          Math.min(a, ...m.map((q) => q.x)),
+          Math.max(b, ...m.map((q) => q.x + q.w)),
+          low0 + (w.top - low0) * 0.52,
+        );
       }
       sides(w, r, i, a, b, w.top);
     }
@@ -485,7 +536,7 @@
     const b = w.birds[0];
     if (b.steer !== d) {
       b.steer = d;
-      b.flaps.push(w.tick * 8 + d + 1);
+      b.flaps.push(w.tick * 16 + d + 1);
     }
   }
   const BUYS = [
@@ -500,13 +551,14 @@
     'Offsite in Bali',
     'AI for the AI',
   ];
-  const canSpend = (w) => w.mega?.k === 'seed' && w.birds[0].alive && w.tick - w.mega.from > 20 && w.tick >= w.mega.y;
+  const canSpend = (w) =>
+    w.mega?.k === 'seed' && w.birds[0].alive && w.tick - w.mega.from > 20 && w.tick >= w.mega.y;
   function spend(w) {
     /* saved with the run like a tap on a message: no message can be open during a Seed Round. mega.y: ready again at */
     if (!canSpend(w)) return;
     const b = w.birds[0],
       m = w.mega;
-    b.flaps.push(w.tick * 8 + 3);
+    b.flaps.push(w.tick * 16 + 3);
     m.y = w.tick + 42;
     m.end -= 120;
     hop(w, 980);
@@ -524,18 +576,28 @@
       d = w.dm;
     if (!d || !b.alive) return;
     const n = w.tick - d.from < 150 ? 30 : w.tick - d.from < 300 ? 20 : 10;
-    b.flaps.push(w.tick * 8 + 3);
+    b.flaps.push(w.tick * 16 + 3);
     w.dm = null;
     w.ghosted++;
     points(w, n);
     w.ev.push('ghosted');
-    pop(w, `Ghosted +${w.on.trending ? n * 2 : n}`, W / 2, 0, '#ffd34d', 20, true);
+    pop(w, `Ghosted +${worth(w, n)}`, W / 2, 0, '#ffd34d', 20, true);
   }
-  /* The run is saved as a list: tick * 8, plus what happened: 0 to 2 steer, 3 ghost or spend, 4 and 5 jump down and up, 6 bookmark. */
+  /* The run is saved as a list: tick * 16, plus what happened: 0 to 2 steer, 3 ghost or spend, 4 and 5 jump down and up, 6 bookmark, 7 super, 8 to 10 the card you chose. */
   const replay = (w, f) => {
-    while (w.at < f.length && f[w.at] >> 3 === w.tick) {
-      const k = f[w.at++] & 7;
-      k === 3 ? ghost(w) : k === 6 ? pin(w) : k > 3 ? jump(w, k === 4) : steer(w, k - 1);
+    while (w.at < f.length && Math.floor(f[w.at] / 16) === w.tick) {
+      const k = f[w.at++] % 16;
+      k > 7
+        ? pick(w, k - 8)
+        : k === 7
+          ? ultimate(w)
+          : k === 3
+            ? ghost(w)
+            : k === 6
+              ? pin(w)
+              : k > 3
+                ? jump(w, k === 4)
+                : steer(w, k - 1);
     }
   };
   /* Two ways to play. With keys (w.hand) you stand on a post until you jump; holding the key jumps again on every landing.
@@ -545,13 +607,13 @@
       d = down ? 1 : 0;
     if (!w.hand || b.jump === d || !b.alive) return;
     b.jump = d;
-    b.flaps.push(w.tick * 8 + (d ? 4 : 5));
+    b.flaps.push(w.tick * 16 + (d ? 4 : 5));
     if (d) b.want = w.tick;
   }
   function leap(w) {
     const b = w.birds[0];
     b.want = b.off = -99;
-    hop(w, JUMP + Math.abs(b.vx) * 0.98);
+    hop(w, (JUMP + Math.abs(b.vx) * 0.98) * (1 + 0.06 * has(w, 'spring')));
     w.ev.push(Math.abs(b.vx) > 200 ? 'big' : 'flap');
   }
   /* A bookmark is rare. It saves the post you last stood on, and dying brings you back to it, once. */
@@ -562,7 +624,7 @@
       ok = (q) => q && w.posts.includes(q) && !q.gone && q.kind !== 'fake';
     const q = ok(w.stood) ? w.stood : w.posts.find((q) => ok(q) && q.top > w.line + 40);
     if (!q) return;
-    b.flaps.push(w.tick * 8 + 6);
+    b.flaps.push(w.tick * 16 + 6);
     w.saved = false;
     w.mark = q;
     if (q.kind === 'poll') q.win = true;
@@ -582,6 +644,7 @@
       if (q.kind !== 'fake') {
         q.gone = false;
         q.fall = 0;
+        q.due = 0;
         q.vx = 0;
         q.x = q.x0 ?? q.x;
         q.off = false;
@@ -609,9 +672,10 @@
   }
   const pop = (w, t, x, y, c = '#fff', z = 15, big = false) =>
     w.pops.push({ t, x, y, c, z, big, age: 0 }); /* big: stays put near the top of the screen */
-  const points = (w, n) => {
-    w.birds[0].score += w.on.trending ? n * 2 : n;
-  };
+  const worth = (w, n) => Math.round((w.on.trending ? n * 2 : n) * DIFFS[w.diff].pay),
+    points = (w, n) => {
+      w.birds[0].score += worth(w, n);
+    };
   const TIERS = [
     [60, 'MEGACOOK!'],
     [40, 'ZERG IT!'],
@@ -624,7 +688,7 @@
       const n = w.combo < 20 ? w.combo * w.combo : 400 + (w.combo - 20) * 30,
         t = TIERS.find((q) => w.combo >= q[0])?.[1] || 'COMBO';
       points(w, n);
-      pop(w, `${t} +${w.on.trending ? n * 2 : n}`, W / 2, 0, '#ffd34d', 25, true);
+      pop(w, `${t} +${worth(w, n)}`, W / 2, 0, '#ffd34d', 25, true);
       w.ev.push('combo');
     }
     w.best = Math.max(w.best, w.combo);
@@ -638,6 +702,7 @@
     b.spin = v > 800 ? 1 : 0;
   }
   function hurt(w, why) {
+    if (w.fx.lurk) return false;
     const b = w.birds[0];
     if (b.hurt > 0 || (w.mega && w.mega.k !== 'seed')) return false;
     b.hurt = 110;
@@ -664,14 +729,26 @@
       return;
     }
     if (k === 'coin') {
-      w.coins++;
+      const p = has(w, 'paid');
+      w.coins += p ? 2 : 1;
+      if (p) points(w, 5);
       w.ev.push('coin');
+      return;
+    }
+    if (k === 'bolt') {
+      bolt(w);
+      points(w, 10);
+      w.ev.push('orb');
       return;
     }
     const a = ACTS[k];
     w.ev.push(k);
-    pop(w, a.say, W / 2, 1, '#fff', 18, true);
+    if (!w.said[k]) {
+      w.said[k] = 1;
+      pop(w, a.say, W / 2, 1, '#fff', 18, true);
+    }
     points(w, 5);
+    charge(w, 4);
     if (k in w.on) w.on[k] = a.t * 120;
     if (k === 'like') hop(w, Math.max(b.vy, 720));
     if (k === 'repost') hop(w, 1010);
@@ -717,13 +794,23 @@
     vibe: { name: 'VIBE MODE', say: 'Hands off. It plays itself.', t: 7, c: '#ff7ae3' },
     grass: { name: 'TOUCH GRASS', say: 'What is this green stuff?', t: 6, c: '#8be04e' },
   };
-  const passing = (w) => w.mega && (w.mega.k === 'zerg' || w.mega.k === 'agi' || (w.mega.k === 'back' && w.mega.over > 0));
+  const passing = (w) =>
+    w.mega && (w.mega.k === 'zerg' || w.mega.k === 'agi' || (w.mega.k === 'back' && w.mega.over > 0));
   function takeMega(w, k) {
     const b = w.birds[0],
       m = MEGAS[k];
     b.on = null;
     endCombo(w);
-    w.mega = { k, from: w.tick, end: w.tick + m.t * 120, n: w.megas++, over: 0, ate: 0, y: k === 'seed' ? 0 : b.y - 30, buds: [] };
+    w.mega = {
+      k,
+      from: w.tick,
+      end: w.tick + m.t * 120,
+      n: w.megas++,
+      over: 0,
+      ate: 0,
+      y: k === 'seed' ? 0 : b.y - 30,
+      buds: [],
+    };
     w.dm = null;
     w.after = null;
     points(w, 50);
@@ -818,7 +905,7 @@
     if (m.k === 'back') {
       m.end = w.tick + 2;
       if (!m.over && b.vy < 0) {
-        if (hash2(w.seed + m.n * 31) % 2) {
+        if (!m.sure && hash2(w.seed + m.n * 31) % 2) {
           m.over = 1;
           b.vy = -560;
           w.ev.push('over');
@@ -835,7 +922,12 @@
       }
     }
     if (m.k === 'seed' && (w.tick - m.from) % 34 === 0)
-      w.gifts.push({ kind: 'coin', x: 24 + (hash2(w.seed + w.tick) % (W - 48)), y: w.cam + FULL + 20, v: 150 });
+      w.gifts.push({
+        kind: 'coin',
+        x: 24 + (hash2(w.seed + w.tick) % (W - 48)),
+        y: w.cam + FULL + 20,
+        v: 150,
+      });
     if (m.k === 'vibe') {
       let best = null,
         s = -1e9;
@@ -889,20 +981,22 @@
     const b = w.birds[0];
     b.y = q.top;
     q.hit = w.tick;
-    if (q.kind === 'fake') {
+    if (q.kind === 'fake' && !w.fx.lurk) {
       if (w.shield) {
         w.shield = false;
         w.ev.push('block');
         pop(w, 'Blocked a fake!', b.x, b.y + 30, '#7cc4ff');
       } else {
         q.gone = true;
-        w.ev.push('crumble');
+        w.ev.push('crumble', 'fake');
         pop(w, 'Fake post!', b.x, b.y + 30, '#ff8a9d');
         endCombo(w);
         b.vy = -40;
         return;
       }
     }
+    if (twist(w) === 0 && !q.due && !['start', 'quoted', 'more', 'thread'].includes(q.kind) && !q.n)
+      q.due = w.tick + (w.hand ? 170 : 46);
     w.stood = q;
     const jump = q.i - b.row;
     b.row = q.i;
@@ -910,14 +1004,17 @@
     if (jump >= 2) {
       w.combo += jump;
       w.links++;
-      w.comboEnd = w.tick + 270;
+      w.comboEnd = w.tick + comboTime(w);
+      charge(w, jump * 0.8);
+      if (w.boss) bolt(w);
       if (w.links > 1 || jump > 2) {
         w.ev.push('link');
         pop(w, `x${w.combo}`, b.x, b.y + 36, '#ffd34d', 18);
       }
     } else if (jump !== 0 || w.tick > w.comboEnd) endCombo(w);
     if (q.i > b.high) {
-      points(w, (q.i - b.high) * 10);
+      points(w, (q.i - b.high) * (10 + 5 * has(w, 'farm')));
+      charge(w, (q.i - b.high) * 1.9);
       b.high = q.i;
     }
     if (q.kind === 'article') {
@@ -943,7 +1040,7 @@
         if (all) w.coins += 5;
         pop(
           w,
-          all ? `Whole thread read! +${w.on.trending ? n * 2 : n}, 5 coins` : `Thread done +${w.on.trending ? n * 2 : n}`,
+          all ? `Whole thread read! +${worth(w, n)}, 5 coins` : `Thread done +${worth(w, n)}`,
           W / 2,
           1,
           '#ffd34d',
@@ -962,7 +1059,7 @@
       points(w, 20);
       hop(w, 960);
       w.ev.push('open');
-      pop(w, `Show more! +${w.on.trending ? 40 : 20}`, b.x, b.y + 38, '#7cc4ff', 16);
+      pop(w, `Show more! +${worth(w, 20)}`, b.x, b.y + 38, '#7cc4ff', 16);
       return;
     }
     if (w.hand && !b.jump && w.tick - b.want > 14 && w.mega?.k !== 'vibe') {
@@ -975,7 +1072,15 @@
   }
   const PEEK = 64; /* how much of the Overlord always shows */
   const pace = (w) =>
-    w.birds[0].high < 3 ? 0 : Math.min(235, 30 + w.birds[0].high * 0.72) * (W > 400 ? 0.8 : 1); /* how fast the Overlord climbs */
+    w.birds[0].high < 3
+      ? 0
+      : (1 - 0.12 * has(w, 'wifi')) *
+        (w.fx.slow ? 0.35 : 1) *
+        (w.boss ? 0.6 : 1) *
+        DIFFS[w.diff].pace *
+        (twist(w) === 2 ? 1.15 : 1) *
+        Math.min(235, 30 + w.birds[0].high * 0.72) *
+        (W > 400 ? 0.8 : 1); /* how fast the Overlord climbs */
   function step(w) {
     const b = w.birds[0];
     w.tick++;
@@ -1014,7 +1119,12 @@
       b.vx = -Math.abs(b.vx) * 0.96;
       b.grace = 16;
     }
+    if (w.fx.lurk) w.fx.lurk--;
+    if (w.fx.slow) w.fx.slow--;
+    if (has(w, 'facts')) w.on.note = Math.max(w.on.note, 2);
     if (still) return;
+    bossStep(w);
+    flyStep(w);
     const was = b.y,
       own = b.on;
     if (own) {
@@ -1039,11 +1149,20 @@
         q.fall += 4 + q.fall * 0.03;
         continue;
       }
+      if (q.due && w.tick > q.due && w.mark !== q) q.gone = true;
       if (q.kind === 'poll' && q.top < w.cam + 430) {
         q.poll++;
         if (q.poll === 300 && !q.win) q.gone = true;
       }
-      if (q.kind === 'ad' && !q.off && b.vy < 0 && b.y > q.top && b.y < q.top + 95 && b.x > q.x - 14 && b.x < q.x + q.w + 14) {
+      if (
+        q.kind === 'ad' &&
+        !q.off &&
+        b.vy < 0 &&
+        b.y > q.top &&
+        b.y < q.top + 95 &&
+        b.x > q.x - 14 &&
+        b.x < q.x + q.w + 14
+      ) {
         q.off = true;
         q.vx = (q.x + q.w / 2 < W / 2 ? 1 : -1) * 105;
       }
@@ -1073,13 +1192,16 @@
       const dx = b.x - g.x,
         dy = b.y + 13 - g.y,
         d = Math.sqrt(dx * dx + dy * dy);
-      if (w.pal && d < 130 && !(g.kind in MEGAS)) {
+      if (
+        ((w.pal && d < 130) || (d < 55 + 45 * has(w, 'magnet') && has(w, 'magnet'))) &&
+        !(g.kind in MEGAS)
+      ) {
         g.x += dx * 0.06;
         g.y += dy * 0.06;
       }
       if (g.v) g.y -= g.v * DT;
       if (d < 30 || (g.kind in MEGAS && d < 46 && !w.mega)) {
-        if (g.kind in MEGAS && w.mega) continue;
+        if (g.kind in MEGAS && (w.mega || w.boss)) continue;
         w.gifts.splice(k, 1);
         take(w, g);
         if (w.mega?.k === 'grass') return;
@@ -1100,17 +1222,26 @@
         if ((b.vy < 0 && dy > 6) || b.spin) {
           w.foes.splice(k, 1);
           points(w, 25);
-          pop(w, 'Ratioed! +25', f.x, f.y + 20, '#ffd34d');
+          charge(w, 6);
+          pop(w, `Ratioed! +${worth(w, 25)}`, f.x, f.y + 20, '#ffd34d');
           w.ev.push('stomp');
           if (b.vy < 0) hop(w, 680);
           continue;
         }
         hurt(w, 'Well, actually...');
       }
-      if (!w.on.mute && !--f.wait) {
+      if (!w.on.mute && !w.boss && (f.wait -= twist(w) === 1 && f.wait > 1 ? 2 : 1) <= 0) {
         f.wait = 230;
         f.say = 60;
-        w.shots.push({ x: f.x, y: f.y, vx: (dx / d) * 120, vy: (dy / d) * 120, mine: false, age: 0, t: w.barks[w.bark++ % BARKS.length] });
+        w.shots.push({
+          x: f.x,
+          y: f.y,
+          vx: (dx / d) * 120,
+          vy: (dy / d) * 120,
+          mine: false,
+          age: 0,
+          t: w.barks[w.bark++ % BARKS.length],
+        });
         w.ev.push('shoot');
       }
       if (f.say) f.say--;
@@ -1119,7 +1250,9 @@
       const near = [
         ...w.foes,
         ...w.shots.filter((s) => !s.mine),
-        ...w.posts.filter((q) => q.kind === 'fake' && !q.gone).map((q) => ({ x: q.x + q.w / 2, y: q.top - 10, post: q })),
+        ...w.posts
+          .filter((q) => q.kind === 'fake' && !q.gone)
+          .map((q) => ({ x: q.x + q.w / 2, y: q.top - 10, post: q })),
       ]
         .filter((f) => f.y < w.cam + FULL && f.y > w.cam)
         .sort((p, q) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2 - (q.x - b.x) ** 2 - (q.y - b.y) ** 2)[0];
@@ -1141,12 +1274,20 @@
       if (s.mine) {
         const f = w.foes.findIndex((f) => Math.abs(f.x - s.x) < 20 && Math.abs(f.y - s.y) < 20),
           z = w.shots.findIndex((o) => !o.mine && Math.abs(o.x - s.x) < 15 && Math.abs(o.y - s.y) < 15),
-          q = w.posts.find((q) => q.kind === 'fake' && !q.gone && s.x > q.x && s.x < q.x + q.w && s.y < q.top && s.y > q.top - q.h);
+          q = w.posts.find(
+            (q) =>
+              q.kind === 'fake' &&
+              !q.gone &&
+              s.x > q.x &&
+              s.x < q.x + q.w &&
+              s.y < q.top &&
+              s.y > q.top - q.h,
+          );
         if (f >= 0) {
           w.foes.splice(f, 1);
           w.shots.splice(k, 1);
           points(w, 25);
-          pop(w, '+25', s.x, s.y + 16, '#ffd34d');
+          pop(w, `+${worth(w, 25)}`, s.x, s.y + 16, '#ffd34d');
           w.ev.push('stomp');
         } else if (z >= 0) {
           w.shots.splice(Math.max(k, z), 1);
@@ -1175,7 +1316,7 @@
       w.ev.push('dm');
       w.dmAt = w.tick + 1300;
     }
-    if (b.high >= 18 && !w.dm && !w.after && !w.mega && w.tick > w.dmAt) {
+    if (b.high >= 18 && !w.dm && !w.after && !w.mega && !w.boss && w.tick > w.dmAt) {
       if (w.dmAt) {
         w.dm = { n: (w.seed + (w.dms += 1) * 7) % DMS.length, again: 0, end: w.tick + 500, from: w.tick };
         w.ev.push('dm');
@@ -1186,7 +1327,24 @@
     w.cam = Math.max(w.cam, b.y - 330);
     if (!w.on.mute) w.line += pace(w) * (w.tick < w.reading ? 0.35 : 1) * DT;
     w.line = Math.max(w.line, w.cam + PEEK);
+    if (w.net > 0) w.net--;
+    else if (has(w, 'net') && b.y < w.line + 18 && b.vy < 0) {
+      w.net = 1800;
+      hop(w, 1010);
+      w.ev.push('net');
+      pop(w, 'Safety Net!', b.x, b.y + 36, '#ffd34d', 17);
+    }
     if (b.y < w.line) {
+      if (w.extra) {
+        w.extra--;
+        b.y = w.line + 4;
+        hop(w, 1300);
+        b.hurt = 200;
+        w.fx.slow = 600;
+        w.ev.push('second');
+        pop(w, 'Logged in with your second account', W / 2, 1, '#ffd34d', 16, true);
+        return;
+      }
       if (w.mark) {
         rewind(w);
         return;
@@ -1196,6 +1354,526 @@
       b.alive = false;
     }
   }
+  /* ---------- Acts, bosses, supers and power cards. All of it is part of the rules, so nothing here may use Math.random. ---------- */
+  const ACTNAMES = ['The Timeline', 'The Reply Caves', 'The Funnel Works', 'The Cloud', 'The Singularity'],
+    ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  const DIFFS = [
+    { name: 'Normal', say: 'The game as it is meant to be.', pace: 1, hp: 1, wait: 1, pay: 1 },
+    {
+      name: 'Heroic',
+      say: 'A faster Overlord and tougher bosses. Points count 1.5 times.',
+      pace: 1.18,
+      hp: 1.3,
+      wait: 0.85,
+      pay: 1.5,
+    },
+    {
+      name: 'Mythic',
+      say: 'All of that, and a new twist in every act. Points count double.',
+      pace: 1.32,
+      hp: 1.6,
+      wait: 0.7,
+      pay: 2,
+    },
+  ];
+  const TWISTS = [
+      ['Falling Posts', 'A post falls after you use it'],
+      ['Reply Storm', 'Reply guys post twice as fast'],
+      ['Doomscroll', 'The Overlord climbs faster'],
+    ],
+    twist = (w) => (w.diff === 2 ? hash2(w.seed + w.act * 13) % 3 : -1);
+  const BOSSES = [
+    /* eyes: where the pupils go, from the middle; r: white, q: pupil */
+    {
+      name: 'The Reply King',
+      say: 'Well, actually...',
+      drop: 'A correction!',
+      c: '#ff5a70',
+      eyes: [
+        [-22, -2, 13, 6],
+        [22, -2, 13, 6],
+      ],
+    },
+    {
+      name: 'The Funnel Baron',
+      say: 'Only 3 spots left!',
+      drop: 'An upsell!',
+      c: '#ffb52e',
+      eyes: [
+        [-17, -14, 11, 5],
+        [17, -14, 11, 5],
+      ],
+    },
+    {
+      name: 'The Hype Hydra',
+      say: 'This changes everything!',
+      drop: 'A hype wave!',
+      c: '#3ee08f',
+      eyes: [
+        [-50, -14, 8, 4],
+        [0, -32, 10, 5],
+        [50, -14, 8, 4],
+      ],
+    },
+    {
+      name: 'The Algorithm',
+      say: 'I know what you want.',
+      drop: 'A push alert!',
+      c: '#7cc4ff',
+      eyes: [[0, 0, 27, 14]],
+    },
+    {
+      name: 'The Feed Titan',
+      say: 'I am all posts at once.',
+      drop: 'A long post!',
+      c: '#c08bff',
+      eyes: [
+        [-25, -12, 13, 6],
+        [25, -12, 13, 6],
+      ],
+    },
+  ];
+  const CARDS = {
+    /* rar: 0 common, 1 rare, 2 epic, 3 legendary; max: how often you can take it */
+    spring: { name: 'Spring Shoes', say: 'You jump 6% higher.', rar: 0, max: 3 },
+    memory: { name: 'Long Memory', say: 'Combos last 40% longer.', rar: 0, max: 2 },
+    magnet: { name: 'Attention Magnet', say: 'Things near you fly to you.', rar: 0, max: 2 },
+    wifi: { name: 'Bad Wi-Fi', say: 'The Overlord climbs 12% slower.', rar: 1, max: 3 },
+    check: { name: 'Extra Check Mark', say: 'A Block now, and one after every boss.', rar: 1, max: 1 },
+    take: { name: 'Hotter Takes', say: 'Your bolts hit bosses 1 harder.', rar: 1, max: 2 },
+    main: { name: 'Main Character Energy', say: 'Your super charges 40% faster.', rar: 1, max: 2 },
+    facts: { name: 'Fact Checker', say: 'Fake posts are always marked.', rar: 2, max: 1 },
+    farm: { name: 'Engagement Farm', say: 'Every new post pays 5 more points.', rar: 2, max: 3 },
+    paid: { name: 'Paid Partnership', say: 'Coins count double, and pay 5 points.', rar: 2, max: 1 },
+    second: { name: 'Second Account', say: 'When he grabs you, you log in again. Once.', rar: 3, max: 2 },
+    net: { name: 'Safety Net', say: 'Every 15 seconds, a fall near him bounces you up.', rar: 3, max: 1 },
+  };
+  const RARE = ['Common', 'Rare', 'Epic', 'Legendary'];
+  const HERO = {
+    /* who they are, and the super each one charges up */
+    crab: {
+      role: 'The lead',
+      ult: 'Main Character',
+      say: 'A huge launch, a Block, and double points for 10 seconds.',
+      line: 'It is all about you. Finally.',
+    },
+    anon: {
+      role: 'Stealth',
+      ult: 'Lurk Mode',
+      say: 'Nothing can touch you for 8 seconds, and fake posts hold.',
+      line: 'Has read everything. Has liked nothing.',
+    },
+    pip: {
+      role: 'Mobility',
+      ult: 'Hard Pivot',
+      say: 'Swap to the other side in one giant leap, for 100 points.',
+      line: 'It was always going to be a B2B company.',
+    },
+    mango: {
+      role: 'Damage',
+      ult: 'Well, Actually',
+      say: 'Fires replies on its own for 12 seconds, at bosses too.',
+      line: 'Did not read the post. Has notes.',
+    },
+    buzz: {
+      role: 'Autopilot',
+      ult: 'Vibe Mode',
+      say: 'The game plays itself. Then it breaks something.',
+      line: 'It compiles. Nobody knows why.',
+    },
+    puff: {
+      role: 'Builder',
+      ult: 'A Thread, 1/5',
+      say: 'Builds five solid posts above you, like stairs.',
+      line: 'Here are 5 lessons. Four are the same.',
+    },
+    bubbles: {
+      role: 'Control',
+      ult: 'Deep Freeze',
+      say: 'Freezes the Overlord, reply guys and the boss.',
+      line: 'Up at 3:45. Cold by 3:46. Insufferable by 3:47.',
+    },
+    minty: {
+      role: 'Money',
+      ult: 'Seed Round',
+      say: 'Coins rain, and every tap buys a launch.',
+      line: 'Loves it. Circling back in Q3.',
+    },
+    mochi: {
+      role: 'Control',
+      ult: "It's So Over",
+      say: 'The Overlord loses hope. He drops back and slows for 10 seconds.',
+      line: 'Has predicted 14 of the last 2 collapses.',
+    },
+    hoot: {
+      role: 'Magic',
+      ult: 'Feel the AGI',
+      say: 'Float up through every post in a golden beam.',
+      line: 'Says the words. In the right order. Mostly.',
+    },
+    comet: {
+      role: 'Support',
+      ult: 'Ghost Everyone',
+      say: 'Enemies vanish, fakes turn real, and a follower helps out.',
+      line: 'Wrote your favorite post. Cannot tell you.',
+    },
+    ace: {
+      role: 'Mobility',
+      ult: 'To the Moon',
+      say: 'The biggest launch in the game. It never crashes. This time.',
+      line: 'Down 94%. Has never felt better.',
+    },
+    rose: {
+      role: 'Damage',
+      ult: 'Mega Ratio',
+      say: 'Wipes the screen and hits a boss 4 times.',
+      line: 'Your loss is their reach.',
+    },
+    king: {
+      role: 'Swarm',
+      ult: 'Swarm Protocol',
+      say: '128 copies of you eat everything on the way up.',
+      line: 'Asked nicely to rule. Then stopped asking.',
+    },
+  };
+  const has = (w, k) => w.perk[k] || 0;
+  const comboTime = (w) => 270 * (1 + 0.4 * has(w, 'memory'));
+  function charge(w, n) {
+    const was = w.ult;
+    if (w.mega || w.fx.lurk) return;
+    w.ult = Math.min(100, w.ult + n * (1 + 0.4 * has(w, 'main')));
+    if (was < 100 && w.ult >= 100) w.ev.push('ultready');
+  }
+  const canUlt = (w) => w.ult >= 100 && w.birds[0].alive && !w.mega && !w.choice;
+  const fakesNear = (w) => w.posts.filter((q) => q.kind === 'fake' && !q.gone && q.top < w.cam + FULL + 80);
+  function ultimate(w) {
+    if (!canUlt(w)) return;
+    const b = w.birds[0],
+      h = w.hero;
+    b.flaps.push(w.tick * 16 + 7);
+    w.ult = 0;
+    w.ults++;
+    b.on = null;
+    w.shout = { t: HERO[h].ult, at: w.tick };
+    w.ev.push('ult');
+    const clear = () => {
+        const n = w.foes.filter((f) => f.y < w.cam + FULL + 80).length;
+        w.foes = w.foes.filter((f) => f.y > w.cam + FULL + 80);
+        w.shots = w.shots.filter((s) => s.mine);
+        w.drops = [];
+        points(w, n * 25);
+      },
+      mega = (k) => takeMega(w, k);
+    ({
+      crab() {
+        hop(w, 1180);
+        w.shield = true;
+        w.on.trending = 1200;
+      },
+      anon() {
+        w.fx.lurk = 960;
+        hop(w, 900);
+      },
+      pip() {
+        b.x = W - b.x;
+        b.vx *= -1;
+        hop(w, 1350);
+        points(w, 100);
+      },
+      mango() {
+        w.on.reply = 1440;
+        hop(w, 800);
+      },
+      buzz() {
+        mega('vibe');
+      },
+      puff() {
+        for (let i = 0; i < 5; i++) {
+          const cw = 150,
+            x = Math.max(4, Math.min(W - cw - 4, b.x - cw / 2 + (i % 2 ? 60 : -60)));
+          w.posts.push({
+            i: b.row,
+            kind: 'quoted',
+            p: w.deck[(w.next + i * 7) % w.deck.length],
+            x,
+            w: cw,
+            h: 44,
+            top: b.y + 50 + i * 92,
+            vx: 0,
+            fall: 0,
+            gone: false,
+          });
+        }
+        hop(w, 760);
+        points(w, 50);
+      },
+      bubbles() {
+        clear();
+        w.on.mute = 960;
+        if (w.boss) w.boss.stun = 600;
+        hop(w, 900);
+      },
+      minty() {
+        mega('seed');
+      },
+      mochi() {
+        w.line = w.cam + PEEK;
+        w.fx.slow = 1200;
+        hop(w, 1010);
+      },
+      hoot() {
+        mega('agi');
+      },
+      comet() {
+        clear();
+        for (const q of fakesNear(w)) {
+          q.kind = 'post';
+          points(w, 15);
+        }
+        w.on.follow = 1680;
+        w.pal = { x: b.x, y: b.y - 30 };
+        hop(w, 900);
+      },
+      ace() {
+        mega('back');
+        w.mega.sure = true;
+      },
+      rose() {
+        clear();
+        for (const q of fakesNear(w)) {
+          q.gone = true;
+          points(w, 15);
+        }
+        for (let i = 0; i < 4; i++) bolt(w, -i * 9);
+        points(w, 100);
+        hop(w, 1010);
+      },
+      king() {
+        mega('zerg');
+      },
+    })[h]();
+  }
+  const bolt = (w, t = 0) => {
+    const b = w.birds[0];
+    if (w.boss && !w.boss.dead) w.bolts.push({ x: b.x, y: b.y + 13, t });
+  };
+  function deal(w) {
+    /* three different cards; the better ones come more often in later acts */
+    const pool = Object.keys(CARDS).filter((k) => has(w, k) < CARDS[k].max),
+      out = [];
+    for (let n = 0; pool.length && out.length < 3; n++) {
+      const luck = (hash2(w.seed + w.act * 101 + n * 17) % 100) + w.act * 4,
+        want = luck > 93 ? 3 : luck > 74 ? 2 : luck > 42 ? 1 : 0,
+        l = pool.filter((k) => CARDS[k].rar === want),
+        from = l.length ? l : pool,
+        k = from[hash2(w.seed + w.act * 31 + n * 7) % from.length];
+      out.push(k);
+      pool.splice(pool.indexOf(k), 1);
+    }
+    return out;
+  }
+  function pick(w, i) {
+    const k = w.choice?.[i];
+    if (!k) return;
+    const b = w.birds[0];
+    b.flaps.push(w.tick * 16 + 8 + i);
+    w.choice = null;
+    w.perk[k] = has(w, k) + 1;
+    if (k === 'check') w.shield = true;
+    if (k === 'second') w.extra++;
+    hop(w, 1010);
+    b.hurt = Math.max(b.hurt, 1);
+    w.ev.push('pick');
+  }
+  const BOSSY = FULL - 142; /* how far above the bottom of the screen a boss floats */
+  function hitBoss(w, n) {
+    const B = w.boss,
+      b = w.birds[0];
+    if (!B || B.dead) return;
+    B.hp -= n;
+    B.hit = w.tick;
+    points(w, 30);
+    charge(w, 3);
+    w.ev.push('bosshit');
+    if (B.hp > 0) return;
+    B.dead = 1;
+    w.bosses++;
+    w.shots = [];
+    w.drops = [];
+    w.bolts = [];
+    const p = 250 + 150 * B.n;
+    points(w, p);
+    w.coins += 10;
+    w.gifts = w.gifts.filter((g) => g.kind !== 'bolt');
+    for (let i = 0; i < 9; i++)
+      w.gifts.push({
+        kind: 'coin',
+        x: Math.max(20, Math.min(W - 20, B.x + (i - 4) * 24)),
+        y: w.cam + BOSSY + (hash2(w.seed + i + w.tick) % 60),
+        v: 90,
+      });
+    hop(w, 1180);
+    b.hurt = Math.max(b.hurt, 1);
+    w.ev.push('bossdown');
+    pop(w, `Ratioed! +${worth(w, p)}, 10 coins`, W / 2, 1, '#ffd34d', 19, true);
+  }
+  function bossStep(w) {
+    const b = w.birds[0],
+      B = w.boss;
+    if (!B) {
+      if (b.high >= w.nextBoss && !w.mega && !w.choice) {
+        const n = w.act,
+          k = Math.round((11 + Math.min(n, 7) * 4) * DIFFS[w.diff].hp);
+        w.boss = {
+          n,
+          k: n % 5,
+          hp: k,
+          max: k,
+          x: W / 2,
+          h: BOSSY + 240,
+          t: 0,
+          hit: -99,
+          wait: 0,
+          a: 0,
+          stun: 0,
+          dead: 0,
+        };
+        w.dm = w.after = null;
+        w.ev.push('boss');
+      }
+      return;
+    }
+    B.t++;
+    if (B.dead) {
+      B.dead++;
+      if (B.fled) B.h += 3;
+      if (B.dead > 150 && !w.mega) {
+        w.act++;
+        w.nextBoss = b.high + 42 + Math.min(18, w.act * 4);
+        if (!B.fled) {
+          w.choice = deal(w);
+          if (!w.choice.length) w.choice = null;
+          if (has(w, 'check')) w.shield = true;
+        }
+        w.boss = null;
+        w.dmAt = Math.max(w.dmAt, w.tick + 500);
+        w.ev.push('act');
+      }
+      return;
+    }
+    const u = Math.max(0, Math.min(1, (B.t - 70) / 110));
+    B.h = BOSSY + 240 * (1 - u) * (1 - u);
+    if (B.t > 7200) {
+      B.dead = 1;
+      B.fled = true;
+      w.drops = [];
+      w.gifts = w.gifts.filter((g) => g.kind !== 'bolt');
+      w.ev.push('fled');
+      pop(w, 'The boss logged off', W / 2, 1, '#fff', 19, true);
+      return;
+    }
+    if (B.t < 200) return;
+    const rage = B.hp <= B.max * 0.4;
+    if (B.stun > 0) B.stun--;
+    else {
+      const to = Math.max(84, Math.min(W - 84, b.x + Math.sin(B.t * 0.013) * 110)),
+        d = (to - B.x) * 0.02;
+      B.x += Math.max(-1.5, Math.min(1.5, d));
+      if (--B.wait <= 0) {
+        B.wait = (Math.max(130, 250 - B.n * 18 - (rage ? 50 : 0)) * DIFFS[w.diff].wait) | 0;
+        const all = rage && B.n > 0 ? [-100, 0, 100] : [0];
+        if (B.a++ % 2 === 0) {
+          for (const o of all) {
+            const X = b.x + o;
+            if (X > 20 && X < W - 20) w.drops.push({ x: X, y: NaN, t: 0 });
+          }
+          w.ev.push('warn');
+        } else {
+          const y = w.cam + B.h - 34,
+            dx = b.x - B.x,
+            dy = b.y + 13 - y,
+            a = Math.atan2(dy, dx);
+          for (const o of B.n > 1 || rage ? [-0.34, 0, 0.34] : [-0.2, 0.2])
+            w.shots.push({
+              x: B.x,
+              y,
+              vx: Math.cos(a + o) * 150,
+              vy: Math.sin(a + o) * 150,
+              mine: false,
+              age: 0,
+              t: w.barks[w.bark++ % BARKS.length],
+            });
+          w.ev.push('shoot');
+        }
+      }
+    }
+    /* bolts to throw at it: on posts the player can reach next */
+    if (B.t % 84 === 0) {
+      const near = w.gifts.filter((g) => g.kind === 'bolt' && g.y > b.y - 30);
+      if (near.length < 3) {
+        const l = w.posts.filter(
+          (q) =>
+            !q.gone &&
+            !['fake', 'start'].includes(q.kind) &&
+            q.top > b.y + 45 &&
+            q.top < b.y + 290 &&
+            Math.abs(q.x + q.w / 2 - b.x) < 330 &&
+            !near.some((g) => Math.abs(g.y - q.top) < 50),
+        );
+        if (l.length) {
+          const q = l[hash2(w.seed + B.t) % l.length];
+          w.gifts.push({
+            kind: 'bolt',
+            x: Math.max(22, Math.min(W - 22, q.x + q.w * (0.25 + (hash2(w.seed + B.t * 3) % 50) / 100))),
+            y: q.top + 30,
+          });
+        }
+      }
+    }
+    if (w.on.reply && w.on.reply % 90 === 0) bolt(w);
+  }
+  function flyStep(w) {
+    /* bolts on their way to the boss, and what the boss drops */
+    const b = w.birds[0],
+      B = w.boss;
+    for (let k = w.bolts.length; k--;) {
+      const s = w.bolts[k];
+      if (!s || ++s.t < 0) continue;
+      if (!B || B.dead) {
+        w.bolts.splice(k, 1);
+        continue;
+      }
+      const dx = B.x - s.x,
+        dy = w.cam + B.h - s.y,
+        d = Math.sqrt(dx * dx + dy * dy) || 1,
+        v = 7 + s.t * 0.06;
+      if (d < v + 26) {
+        w.bolts.splice(k, 1);
+        hitBoss(w, 1 + has(w, 'take'));
+        continue;
+      }
+      s.x += (dx / d) * v;
+      s.y += (dy / d) * v;
+    }
+    for (let k = w.drops.length; k--;) {
+      const s = w.drops[k];
+      if (++s.t < 110) continue;
+      if (s.t === 110) {
+        s.y = w.cam + FULL;
+        w.ev.push('drop');
+      }
+      s.y -= 760 * DT;
+      if (s.y < w.line - 30) {
+        w.drops.splice(k, 1);
+        continue;
+      }
+      if (Math.abs(s.x - b.x) < 36 && Math.abs(s.y - b.y - 13) < 30) {
+        w.drops.splice(k, 1);
+        hurt(w, BOSSES[B?.k ?? 0].drop);
+      }
+    }
+  }
+
   const finished = (w) => !w.birds[0].alive;
 
   /* ---------- Saved progress: this browser first, then the viewer's private store ---------- */
@@ -1211,11 +1889,25 @@
     me: { skin: 0, hair: 0, hc: 1, top: 0, ex: 0, pic: '' },
     daily: { day: '', best: 0, flaps: [] },
     runs: { day: '', list: [] },
+    xp: 0,
+    act: 0,
+    quest: { day: '', p: [0, 0, 0], paid: [] },
     nick:
       ['Swift', 'Lucky', 'Brave', 'Sunny', 'Turbo', 'Tiny'][(Math.random() * 6) | 0] +
       ' ' +
       ['Poster', 'Founder', 'Lurker', 'Shipper', 'Builder', 'Thinker'][(Math.random() * 6) | 0],
-    set: { retro: false, sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, bold: false },
+    life: {},
+    ach: {},
+    wear: { title: '', frame: '', trail: '' },
+    hints: 0,
+    set: {
+      diff: 0,
+      retro: false,
+      sound: true,
+      music: true,
+      calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      bold: false,
+    },
   });
   const cleanNick = (n) =>
     String(n ?? '')
@@ -1234,11 +1926,15 @@
     if (!b || typeof b !== 'object') return a;
     const o = { ...a };
     o.best = { ...a.best };
-    for (const k in { daily: 0, ...a.best, ...b.best }) o.best[k] = Math.max(+a.best[k] || 0, +(b.best || {})[k] || 0);
-    o.owned = [...new Set([...a.owned, ...(Array.isArray(b.owned) ? b.owned : [])])].filter((i) => BIRDS.some((x) => x.id === i));
+    for (const k in { daily: 0, ...a.best, ...b.best })
+      o.best[k] = Math.max(+a.best[k] || 0, +(b.best || {})[k] || 0);
+    o.owned = [...new Set([...a.owned, ...(Array.isArray(b.owned) ? b.owned : [])])].filter((i) =>
+      BIRDS.some((x) => x.id === i),
+    );
     o.earned = Math.max(a.earned, +b.earned || 0);
     const d = b.daily;
-    if (d && Array.isArray(d.flaps) && d.day === dayKey() && (a.daily.day !== d.day || d.best > a.daily.best)) o.daily = d;
+    if (d && Array.isArray(d.flaps) && d.day === dayKey() && (a.daily.day !== d.day || d.best > a.daily.best))
+      o.daily = d;
     const day = dayKey(),
       all = [a.runs, b.runs]
         .filter((q) => q?.day === day && Array.isArray(q.list))
@@ -1254,17 +1950,772 @@
     };
     return o;
   }
+  /* ---------- Achievements. L(k): a number for life, this run included. w: the run. ---------- */
+  let tale = {},
+    reeling = false;
+  const L = (k) => (save.life[k] || 0) + (tale[k] || 0),
+    count1 = (k, n = 1) => {
+      tale[k] = (tale[k] || 0) + n;
+    },
+    bits = (k) => {
+      let n = 0;
+      for (let v = (save.life[k] || 0) | (tale[k] || 0); v; v &= v - 1) n++;
+      return n;
+    },
+    mark1 = (k, i) => {
+      tale[k] = (tale[k] || 0) | (1 << i);
+    },
+    heroNo = (w) => BIRDS.findIndex((b) => b.id === w.hero);
+  const GROUPS = ['The climb', 'Bosses', 'Skill', 'Heroes', 'The timeline', 'Difficulty', 'Feats of slop'];
+  const ACH = [
+    /* group, id, name, how, points (also paid in coins), how many, how far, what it unlocks. A saved id never changes. */
+    [0, 'c10', 'First Post', 'Climb 10 posts in a run', 5, 10, (w) => w.birds[0].high],
+    [
+      0,
+      'c100',
+      '100 Posts a Day',
+      'Climb 100 posts in a run',
+      10,
+      100,
+      (w) => w.birds[0].high,
+      'frame:bronze',
+    ],
+    [
+      0,
+      'c250',
+      'Chronically Online',
+      'Climb 250 posts in a run',
+      20,
+      250,
+      (w) => w.birds[0].high,
+      'title:the Chronically Online',
+    ],
+    [0, 'a3', 'Head in the Cloud', 'Reach Act IV', 20, 3, (w) => w.act, 'frame:cloud'],
+    [0, 'a4', 'Post-Human', 'Reach Act V', 30, 4, (w) => w.act, 'trail:stars'],
+    [0, 'a5', 'Again, From the Top', 'Get past Act V', 50, 5, (w) => w.act, 'title:the Endless'],
+    [0, 'l1000', 'Infinite Scroll', 'Climb 1,000 posts in total', 10, 1000, () => L('posts')],
+    [
+      0,
+      'l10000',
+      'Doomscroller',
+      'Climb 10,000 posts in total',
+      50,
+      10000,
+      () => L('posts'),
+      'title:the Doomscroller',
+    ],
+    [0, 's5', 'Going Viral', 'Score 5,000', 10, 5000, (w) => w.birds[0].score],
+    [0, 's15', 'Blue Check Energy', 'Score 15,000', 20, 15000, (w) => w.birds[0].score, 'frame:gold'],
+    [
+      0,
+      's40',
+      'Trending Worldwide',
+      'Score 40,000',
+      50,
+      40000,
+      (w) => w.birds[0].score,
+      "title:the Algorithm's Favorite",
+    ],
+    ...[
+      ['Actually, You Lost', 'title:Kingslayer'],
+      ['Unsubscribed', 'title:the Unfunneled'],
+      ['Heads Will Roll Back', 'title:Hydra Muter'],
+      ['Not Interested', 'title:the Unrecommended'],
+      ['Too Long, Did Beat', 'title:Titan of Posts'],
+    ].map(([n, r], i) => [
+      1,
+      'b' + i,
+      n,
+      'Beat ' +
+        ['The Reply King', 'The Funnel Baron', 'The Hype Hydra', 'The Algorithm', 'The Feed Titan'][i],
+      10,
+      1,
+      () => ((save.life.kinds | tale.kinds) >> i) & 1,
+      r,
+    ]),
+    [
+      1,
+      'fast',
+      'Ratioed in 8 Seconds',
+      'Beat a boss within 8 seconds',
+      20,
+      1,
+      () => L('fast'),
+      'trail:bolts',
+    ],
+    [1, 'clean', 'Clean Timeline', 'Beat a boss without getting hit', 20, 1, () => L('clean'), 'frame:clean'],
+    [1, 'three', 'Hat Trick', 'Beat 3 bosses in a run', 10, 3, (w) => w.bosses],
+    [
+      1,
+      'b25',
+      'Boss of Bosses',
+      'Beat 25 bosses in total',
+      30,
+      25,
+      () => L('bosses'),
+      'title:Boss of Bosses',
+    ],
+    [2, 'x7', 'LFG', 'Reach combo x7', 5, 7, (w) => w.best],
+    [2, 'x14', "Now We're Cooking", 'Reach combo x14', 10, 14, (w) => w.best],
+    [2, 'x25', 'Swarm It', 'Reach combo x25', 20, 25, (w) => w.best, 'trail:fire'],
+    [2, 'x40', 'Zerg It', 'Reach combo x40', 50, 40, (w) => w.best, 'title:the Unstoppable'],
+    [2, 'stomp', 'Ratio Machine', 'Stomp 50 reply guys', 20, 50, () => L('stomp'), 'title:the Ratio Machine'],
+    [2, 'fake', 'Fell for It Again', 'Land on 10 fake posts', 5, 10, () => L('fakes'), 'title:the Gullible'],
+    [2, 'back', 'Back From the Dead', 'Come back after a catch 3 times', 10, 3, () => L('back')],
+    [2, 'block', 'Talk to the Block', 'Block 25 hits', 10, 25, () => L('block')],
+    [3, 'u1', 'Super Like', 'Use a super', 5, 1, () => L('ults')],
+    [
+      3,
+      'u100',
+      'Main Character Syndrome',
+      'Use 100 supers',
+      30,
+      100,
+      () => L('ults'),
+      'title:the Main Character',
+    ],
+    [3, 'h7', 'Alt Accounts', 'Own 7 heroes', 20, 7, () => save.owned.length],
+    [3, 'h14', 'Everyone at Once', 'Own all 14 heroes', 50, 14, () => save.owned.length, 'frame:royal'],
+    [
+      3,
+      'hb5',
+      'Team Player',
+      'Beat a boss with 5 different heroes',
+      20,
+      5,
+      () => bits('heroes'),
+      'trail:hearts',
+    ],
+    [
+      3,
+      'hb14',
+      'The Whole Group Chat',
+      'Beat a boss with all 14 heroes',
+      50,
+      14,
+      () => bits('heroes'),
+      'title:the Whole Group Chat',
+    ],
+    [4, 'dm10', 'Left on Read', 'Ghost 10 sales DMs', 10, 10, () => L('ghosts'), 'title:the Unavailable'],
+    [4, 'dm100', 'New Phone, Who Dis', 'Ghost 100 sales DMs', 40, 100, () => L('ghosts'), 'trail:ghosts'],
+    [
+      4,
+      'th5',
+      'You Actually Read It',
+      'Finish 5 threads',
+      10,
+      5,
+      () => L('threads'),
+      'title:Slayer of Threads',
+    ],
+    [4, 'meg', 'Meme Collector', 'Find all 6 meme power-ups', 20, 6, () => bits('memes')],
+    [4, 'q10', 'Touch the Quest Log', 'Finish 10 quests', 20, 10, () => save.life.quests || 0],
+    [4, 'lv10', 'Thought Leader', 'Reach level 10', 20, 10, () => levelOf(save.xp).l, 'title:Thought Leader'],
+    [4, 'coin', 'Ramen Profitable', 'Collect 1,000 coins', 10, 1000, () => L('coins')],
+    [5, 'hr1', 'Heroic Effort', 'Beat a boss on Heroic', 10, 1, () => L('heroicBoss')],
+    [
+      5,
+      'hr5',
+      'Heroic Poster',
+      'Reach Act V on Heroic',
+      40,
+      4,
+      (w) => (w.diff === 1 ? w.act : 0),
+      'frame:heroic',
+    ],
+    [5, 'my1', 'A Mythic Take', 'Beat a boss on Mythic', 20, 1, () => L('mythicBoss'), 'title:the Mythic'],
+    [
+      5,
+      'my5',
+      'Slop Slayer',
+      'Beat all 5 bosses in one Mythic run',
+      100,
+      5,
+      (w) => (w.diff === 2 ? w.bosses : 0),
+      'title:Slop Slayer',
+    ],
+    [5, 'myf', 'Mythic Timeline', 'Beat 10 bosses on Mythic', 50, 10, () => L('mythicBoss'), 'frame:mythic'],
+    [6, 'zero', 'Speedrun', 'Get eaten within 5 seconds', 5, 1, () => L('zero'), 'title:the Speedrunner'],
+    [6, '404', 'Not Found', 'End a run with 404 in your score', 20, 1, () => L('nf'), 'title:404'],
+    [
+      6,
+      'late',
+      'Go to Sleep',
+      'Play between 3 and 5 in the morning',
+      10,
+      1,
+      () => L('late'),
+      'title:the Sleepless',
+    ],
+    [6, 'more', 'Show Even More', 'Open 25 Show more buttons', 10, 25, () => L('more')],
+    [
+      6,
+      'grass',
+      'Outside Has Good Graphics',
+      'Touch grass 5 times',
+      20,
+      5,
+      () => L('grass'),
+      'title:the Unplugged',
+    ],
+    [6, 'free', 'Unpaid Intern', 'Climb 60 posts with no coins', 20, 1, () => L('free'), 'title:the Unpaid'],
+  ].map(([g, id, name, how, pts, need, of, gift]) => ({
+    g,
+    id,
+    name,
+    how,
+    pts,
+    need,
+    of,
+    gift: gift?.split(':'),
+  }));
+  const FRAMES = {
+    bronze: ['Bronze', '#f0b487', '#8a4a20'],
+    cloud: ['Cloud', '#ffffff', '#7cc4ff'],
+    clean: ['Clean', '#c9ffe6', '#22a08a'],
+    gold: ['Gold', '#fff1a8', '#e8921a'],
+    heroic: ['Heroic', '#d9b3ff', '#7a35e0'],
+    royal: ['Royal', '#ff9ac9', '#d5204f'],
+    mythic: ['Mythic', '#ffb52e', '#e2304f'],
+  };
+  const TRAILS = {
+    stars: ['Stars', '#ffe27a'],
+    bolts: ['Bolts', '#8fd0ff'],
+    fire: ['Fire', '#ff8a3d'],
+    hearts: ['Hearts', '#ff6b9a'],
+    ghosts: ['Ghosts', '#f0f4ff'],
+  };
+  const owns = (kind, v) => ACH.some((a) => a.gift?.[0] === kind && a.gift[1] === v && save.ach[a.id]);
+  const achPoints = () => ACH.reduce((n, a) => n + (save.ach[a.id] ? a.pts : 0), 0);
+  const idle = { birds: [{ high: 0, score: 0 }], act: 0, best: 0, bosses: 0, diff: 0 };
+  let toasts = [],
+    fresh = [];
+  function earn(w) {
+    /* looks for anything new */
+    for (const a of ACH)
+      if (!save.ach[a.id] && a.of(w) >= a.need) {
+        save.ach[a.id] = Date.now();
+        save.earned += a.pts;
+        fresh.push(a);
+        toasts.push({ a, t: 0 });
+        if (toasts.length > 3) {
+          let k = 1;
+          for (let i = 2; i < toasts.length; i++) if (toasts[i].a.pts < toasts[k].a.pts) k = i;
+          toasts.splice(k, 1);
+        } /* the end screen names the rest */
+        if (a.gift) {
+          const [k, v] = a.gift;
+          if (!save.wear[k]) save.wear[k] = v;
+        }
+        store();
+      }
+  }
+  function tally(e, w) {
+    /* from what happens in a run to numbers */
+    if (e === 'stomp') count1('stomp');
+    else if (e === 'block') count1('block');
+    else if (e === 'thread') count1('threads');
+    else if (e === 'open') count1('more');
+    else if (e === 'rewind' || e === 'second') count1('back');
+    else if (e === 'fake') count1('fakes');
+    else if (e === 'boss') tale.ouch = 0;
+    else if (e === 'ouch') tale.ouch = 1;
+    else if (e === 'grass') count1('grass');
+    else if (e === 'bossdown') {
+      const B = w.boss;
+      count1('bosses');
+      mark1('kinds', B.k);
+      mark1('heroes', heroNo(w));
+      if (!tale.ouch) count1('clean');
+      if (B.t < 1160) count1('fast');
+      if (w.diff === 1) count1('heroicBoss');
+      if (w.diff === 2) count1('mythicBoss');
+    }
+    const m = Object.keys(MEGAS).indexOf(e);
+    if (m >= 0 && w.mega?.k === e) mark1('memes', m);
+    if (e !== 'flap' && e !== 'big' && e !== 'coin') {
+      tale.ults = w.ults;
+      tale.ghosts = w.ghosted;
+      tale.coins = w.coins;
+      tale.posts = w.birds[0].high;
+      earn(w);
+    }
+  }
+  function commit(w) {
+    /* the run is over, or was left */
+    if (!w || w.kept) return;
+    w.kept = true;
+    tale.ults = w.ults;
+    tale.ghosts = w.ghosted;
+    tale.coins = w.coins;
+    tale.posts = w.birds[0].high;
+    if (!w.birds[0].alive) {
+      if (w.tick < 600) count1('zero');
+      if (String(w.birds[0].score).includes('404')) count1('nf');
+      if (!w.coins && w.birds[0].high >= 60) count1('free');
+    }
+    const h = new Date().getHours();
+    if (h >= 3 && h < 5) count1('late');
+    for (const k in tale)
+      if (k !== 'ouch')
+        save.life[k] = ['kinds', 'heroes', 'memes'].includes(k)
+          ? save.life[k] | 0 | tale[k]
+          : (save.life[k] || 0) + tale[k];
+    tale = {};
+    earn(w);
+    store();
+  }
+  const TOP = () => banner || dmBox;
+  function drawToast(w, dt) {
+    /* one at a time, and never over a boss fight or a message */
+    const q = toasts[0];
+    if (!q) return;
+    if (q.t === 0 && (TOP() || w.boss || w.mega || state !== 'play')) return;
+    if (q.t === 0) play('quest');
+    q.t += dt;
+    const s = q.t;
+    if (s > 2.7) {
+      toasts.shift();
+      return;
+    }
+    const c = plaque(q.a),
+      k = ease(s / 0.22) * ease((2.7 - s) / 0.25);
+    x.globalAlpha = k;
+    x.drawImage(c, (W - c.w) / 2, headH + 10 - (1 - k) * 30, c.w, c.h);
+    if (s < 0.5 && !save.set.calm) {
+      x.globalAlpha = 0.7 * (1 - s * 2);
+      x.fillStyle = '#fff6c9';
+      box(x, (W - c.w) / 2 + 6, headH + 14, c.w - 12, c.h - 10, 14);
+    }
+    x.globalAlpha = 1;
+  }
+  const plaque = (a) =>
+    note('ach' + a.id + S, () => {
+      const w = Math.min(W - 24, 322),
+        h = 62,
+        c = sheet(w, h, (g) => {
+          g.fillStyle = '#120a28';
+          box(g, 2, 3, w - 4, h - 4, 15);
+          g.fillStyle = vert(g, 0, h, '#ffe9a0', '#d99a1f', '#8a4a0c');
+          box(g, 2, 1, w - 4, h - 6, 15);
+          g.fillStyle = vert(g, 0, h, '#4a3699', '#1d1346');
+          box(g, 5, 4, w - 10, h - 12, 12);
+          shieldOn(g, 33, 28, 19, a.pts);
+          say(g, false, 'Achievement unlocked', 60, 18, 11.5, 700, '#d9ccff', { room: w - 72 });
+          g.font = '400 17px "Titan One","Libre Franklin",sans-serif';
+          g.fillStyle = '#ffe9a8';
+          g.textAlign = 'left';
+          g.textBaseline = 'middle';
+          g.fillText(a.name, 60, 37, w - 72);
+        });
+      c.w = w;
+      c.h = h;
+      return c;
+    });
+  function shieldOn(g, X, Y, r, n, got = true) {
+    g.save();
+    g.translate(X, Y);
+    g.scale(r / 20, r / 20);
+    const P = (k) => {
+      g.beginPath();
+      g.moveTo(0, -20 * k);
+      g.lineTo(17 * k, -14 * k);
+      g.quadraticCurveTo(18 * k, 11 * k, 0, 21 * k);
+      g.quadraticCurveTo(-18 * k, 11 * k, -17 * k, -14 * k);
+      g.closePath();
+    };
+    P(1.08);
+    g.fillStyle = '#1a0a22';
+    g.fill();
+    P(1);
+    g.fillStyle = got ? vert(g, -20, 21, '#fff1a8', '#ffb52e', '#b8640f') : '#4d4576';
+    g.fill();
+    P(0.78);
+    g.fillStyle = got ? vert(g, -16, 18, '#ff6f5a', '#a3123a') : '#2c2454';
+    g.fill();
+    g.font = '400 17px "Titan One","Libre Franklin",sans-serif';
+    g.fillStyle = got ? '#fff' : '#9a90c8';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(n, 0, 1);
+    g.restore();
+  }
+  function ringOn(g, X, Y, r, id = save.wear.frame) {
+    const f = FRAMES[id];
+    g.lineWidth = r * 0.17;
+    const q = g.createLinearGradient(X - r, Y - r, X + r, Y + r);
+    if (f) {
+      q.addColorStop(0, f[1]);
+      q.addColorStop(0.5, f[2]);
+      q.addColorStop(1, f[1]);
+    } else {
+      q.addColorStop(0, '#ffd75a');
+      q.addColorStop(1, '#c98d2b');
+    }
+    g.strokeStyle = q;
+    g.beginPath();
+    g.arc(X, Y, r * 0.915, 0, TAU);
+    g.stroke();
+    if (!f) return;
+    g.fillStyle = f[1];
+    g.strokeStyle = '#1a0a22';
+    g.lineWidth = r * 0.04;
+    for (const u of [0, 0.25, 0.5, 0.75]) {
+      const a = u * TAU - Math.PI / 2,
+        s = r * 0.15,
+        A = X + Math.cos(a) * r * 0.88,
+        B = Y + Math.sin(a) * r * 0.88;
+      g.beginPath();
+      g.moveTo(A, B - s);
+      g.lineTo(A + s * 0.8, B);
+      g.lineTo(A, B + s);
+      g.lineTo(A - s * 0.8, B);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+  }
+  const spark = (k) =>
+    (art['tr' + k] ??= sheet(24, 24, (g) => {
+      const c = TRAILS[k][1];
+      g.translate(12, 12);
+      g.fillStyle = c;
+      ({
+        stars() {
+          star(g, 0, 0, 11);
+        },
+        bolts() {
+          poly(g, c, 3, -11, -7, 2, -1, 2, -3, 11, 7, -3, 1, -3);
+        },
+        fire() {
+          g.beginPath();
+          g.moveTo(0, -11);
+          g.bezierCurveTo(10, -1, 8, 10, 0, 10);
+          g.bezierCurveTo(-8, 10, -10, -1, 0, -11);
+          g.fill();
+          g.fillStyle = '#ffe27a';
+          dot(g, 0, 4, 4);
+        },
+        hearts() {
+          heart(g, 0, 1, 6.5);
+        },
+        ghosts() {
+          g.beginPath();
+          g.arc(0, -2, 8, Math.PI, 0);
+          g.lineTo(8, 10);
+          g.lineTo(4, 7);
+          g.lineTo(0, 10);
+          g.lineTo(-4, 7);
+          g.lineTo(-8, 10);
+          g.fill();
+          g.fillStyle = '#2a1f63';
+          dot(g, -3, -2, 1.6);
+          dot(g, 3, -2, 1.6);
+        },
+      })[k]();
+    }));
+  function drawTrail(b, at) {
+    const k = save.wear.trail;
+    if (!TRAILS[k] || (Math.abs(b.vy) < 330 && Math.abs(b.vx) < 200) || save.set.calm) return false;
+    const c = spark(k);
+    for (let i = 5; i--;) {
+      const z = 20 - i * 2.6,
+        X = b.x - b.vx * DT * (i + 1) * 4.4 + Math.sin(clock * 9 + i * 2) * 4,
+        Y = at(b.y + 13 - b.vy * DT * (i + 1) * 4.4);
+      x.globalAlpha = 0.75 - i * 0.12;
+      x.drawImage(c, X - z / 2, Y - z / 2, z, z);
+    }
+    x.globalAlpha = 1;
+    return true;
+  }
+  function paintAch() {
+    const got = ACH.filter((a) => save.ach[a.id]).length,
+      el = (t, c, s) => {
+        const e = document.createElement(t);
+        if (c) e.className = c;
+        if (s !== undefined) e.textContent = s;
+        return e;
+      },
+      shield = (n, ok) => {
+        const c = el('canvas');
+        c.width = c.height = 108;
+        const g = c.getContext('2d');
+        shieldOn(g, 54, 52, 44, n, ok);
+        return c;
+      };
+    $('achSum').replaceChildren(
+      shield(achPoints(), true),
+      el('b', '', `${got} of ${ACH.length}`),
+      el('span', '', 'achievements unlocked'),
+    );
+    const chips = (kind, name, list, draw) => {
+      const box = el('div', 'wear'),
+        row = el('div', 'scroll');
+      box.append(el('h3', '', name), row);
+      for (const [v, label] of [['', 'None'], ...list]) {
+        const ok = !v || owns(kind, v),
+          b = el('button', 'chip');
+        b.setAttribute('aria-pressed', (save.wear[kind] || '') === v);
+        b.disabled = !ok;
+        if (v && draw) {
+          const c = el('canvas');
+          c.width = c.height = 84;
+          draw(c.getContext('2d'), v);
+          b.append(c);
+        }
+        b.append(el('span', '', label));
+        if (ok)
+          b.onclick = () => {
+            save.wear[kind] = v;
+            play('pick');
+            store();
+            const y = $('ach').firstElementChild.scrollTop,
+              sx = row.scrollLeft;
+            paintAch();
+            $('ach').firstElementChild.scrollTop = y;
+            $('wear').children[['title', 'frame', 'trail'].indexOf(kind)].lastElementChild.scrollLeft = sx;
+          };
+        row.append(b);
+      }
+      return box;
+    };
+    const titles = ACH.filter((a) => a.gift?.[0] === 'title' && save.ach[a.id]).map((a) => [
+      a.gift[1],
+      a.gift[1],
+    ]);
+    $('wear').replaceChildren(
+      chips('title', 'Your title', titles),
+      chips(
+        'frame',
+        'Frame',
+        Object.entries(FRAMES).map(([k, v]) => [k, v[0]]),
+        (g, k) => ringOn(g, 42, 42, 38, k),
+      ),
+      chips(
+        'trail',
+        'Trail',
+        Object.entries(TRAILS).map(([k, v]) => [k, v[0]]),
+        (g, k) => {
+          const s = S,
+            o = art;
+          S = 3;
+          art = {};
+          try {
+            g.drawImage(spark(k), 12, 12, 60, 60);
+          } finally {
+            S = s;
+            art = o;
+          }
+        },
+      ),
+    );
+    $('achList').replaceChildren(
+      ...GROUPS.flatMap((name, g) => {
+        const l = ACH.filter((a) => a.g === g),
+          n = l.filter((a) => save.ach[a.id]).length,
+          h = el('h3', '', name);
+        h.append(el('span', '', `${n} of ${l.length}`));
+        return [
+          h,
+          ...l.map((a) => {
+            const ok = !!save.ach[a.id],
+              hide = g === 6 && !ok,
+              d = el('div', 'ach' + (ok ? ' got' : '')),
+              m = el('div'),
+              v = ok ? a.need : Math.min(a.need, Math.floor(a.of(idle) || 0));
+            m.append(
+              el('b', '', hide ? 'Secret' : a.name),
+              el('p', '', hide ? 'Do something silly to find out.' : a.how),
+            );
+            if (a.gift && !hide) {
+              const [k, t] = a.gift;
+              m.append(
+                el(
+                  'em',
+                  '',
+                  k === 'title'
+                    ? `Title: ${t}`
+                    : k === 'frame'
+                      ? `${FRAMES[t][0]} frame`
+                      : `${TRAILS[t][0]} trail`,
+                ),
+              );
+            }
+            if (!ok && !hide && a.need > 1 && v > 0) {
+              const i = el('i'),
+                s = el('s');
+              s.style.width = (v / a.need) * 100 + '%';
+              i.append(s);
+              m.append(i, el('small', '', `${v.toLocaleString('en')} of ${a.need.toLocaleString('en')}`));
+            }
+            d.append(shield(a.pts, ok), m);
+            if (ok) {
+              const b = el('button', 'sv');
+              b.setAttribute('aria-label', `Save the card for ${a.name}`);
+              b.innerHTML = $('oSave').innerHTML;
+              b.onclick = () => saveAch(a, b);
+              d.append(b);
+            }
+            return d;
+          }),
+        ];
+      }),
+    );
+  }
+  const fullName = () => save.nick + (save.wear.title ? ', ' + save.wear.title : '');
+
+  function achCard(a) {
+    /* 1200 by 675: one achievement, to save or post */
+    const c = document.createElement('canvas');
+    c.width = 1200;
+    c.height = 675;
+    const g = c.getContext('2d');
+    curtain(g, 1200, 675, 0.2);
+    g.strokeStyle = '#f0b03a';
+    g.lineWidth = 14;
+    g.strokeRect(7, 7, 1186, 661);
+    g.save();
+    g.translate(945, 430);
+    g.scale(9.8, 9.8);
+    bird(g, mine(), -4, 8, -0.06, 0.05);
+    g.restore();
+    shieldOn(g, 150, 190, 92, a.pts);
+    plain(g, 'Achievement unlocked', 275, 140, 34, '#d9ccff', 560, 'left');
+    golden(g, a.name, 275, 206, 66, 600, 'left');
+    plain(g, a.how, 70, 350, 38, '#fff', 660, 'left');
+    if (a.gift)
+      plain(
+        g,
+        'Unlocks ' +
+          (a.gift[0] === 'title'
+            ? `the title "${a.gift[1]}"`
+            : a.gift[0] === 'frame'
+              ? `the ${FRAMES[a.gift[1]][0]} frame`
+              : `the ${TRAILS[a.gift[1]][0]} trail`),
+        70,
+        404,
+        30,
+        '#ffd34d',
+        660,
+        'left',
+      );
+    plain(g, fullName(), 70, 486, 34, '#ffe9a8', 620, 'left');
+    golden(g, 'Slopper', 70, 588, 76, 500, 'left');
+    if (SITE()) plain(g, SITE(), 400, 594, 32, '#fff', 300, 'left');
+    return c;
+  }
+  /* One tap saves a picture. In a browser on a phone that is the share menu, where an iPhone offers Save Image; in Claude it is a download. */
+  const touchShare = (f) => {
+    try {
+      return (
+        !window.claude && matchMedia('(pointer:coarse)').matches && !!navigator.canShare?.({ files: [f] })
+      );
+    } catch {
+      return false;
+    }
+  };
+  function keepPic(blob, name, done) {
+    if (!blob) return;
+    const f = new File([blob], name, { type: 'image/png' });
+    if (touchShare(f)) {
+      navigator.share({ files: [f] }).catch(() => {});
+      return;
+    }
+    if (files) {
+      files.save({ filename: name, data: blob }).then(
+        () => done('Picture saved.'),
+        (e) => {
+          if (e?.code !== 'declined') done('The picture cannot be saved here. Hold it to save it.');
+        },
+      );
+      return;
+    }
+    if (!window.claude) {
+      grabFile(blob, name);
+      done('Picture saved.');
+      return;
+    }
+    done(null, blob);
+  }
+  function grabFile(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3e4);
+  }
+  const slug = (t) =>
+    t
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+  function saveAch(a, from) {
+    achCard(a).toBlob(
+      (b) =>
+        keepPic(b, `slopper-${slug(a.name)}.png`, (t, left) => {
+          if (left) showPic(a, left, from);
+          else if (t) hush(t);
+        }),
+      'image/png',
+    );
+  }
+  function showPic(a, blob, from) {
+    $('pcPic').src = URL.createObjectURL(blob);
+    $('pcPic').alt = a.name;
+    $('pic').hidden = false;
+    $('pcX').onclick = () => {
+      $('pic').hidden = true;
+      URL.revokeObjectURL($('pcPic').src);
+      from?.focus({ preventScroll: true });
+    };
+    $('pcX').focus({ preventScroll: true });
+  }
+  let hushAt = 0;
+  function hush(t) {
+    const e = $('note1');
+    e.textContent = t;
+    e.hidden = false;
+    clearTimeout(hushAt);
+    hushAt = setTimeout(() => (e.hidden = true), 2600);
+  }
   function newName(t) {
     const m = /^(Swift|Lucky|Brave|Sunny|Turbo|Tiny) (Crab|Puffin|Otter|Seal|Turtle|Shrimp)$/.exec(t);
     return m
-      ? m[1] + ' ' + { Crab: 'Poster', Puffin: 'Founder', Otter: 'Lurker', Seal: 'Shipper', Turtle: 'Builder', Shrimp: 'Thinker' }[m[2]]
+      ? m[1] +
+          ' ' +
+          {
+            Crab: 'Poster',
+            Puffin: 'Founder',
+            Otter: 'Lurker',
+            Seal: 'Shipper',
+            Turtle: 'Builder',
+            Shrimp: 'Thinker',
+          }[m[2]]
       : t;
   }
   try {
-    const s = JSON.parse(localStorage.getItem('slop-hop'));
+    const s = JSON.parse(localStorage.getItem('slopper-rise'));
     if (s) {
       save = merge(save, s);
-      save.set = { ...save.set, ...s.set };
+      save.set = { ...save.set, ...s.set, retro: false };
+      for (const k in s.life || {}) save.life[k] = +s.life[k] || 0;
+      for (const a of ACH) if (s.ach?.[a.id]) save.ach[a.id] = +s.ach[a.id] || 1;
+      for (const k in save.wear)
+        if (typeof s.wear?.[k] === 'string' && owns(k, s.wear[k])) save.wear[k] = s.wear[k];
+      save.hints = +s.hints || 0;
+      save.set.diff = [0, 1, 2].includes(+s.set?.diff) ? +s.set.diff : 0;
+      save.xp = Math.max(0, Math.floor(+s.xp) || 0);
+      save.act = Math.max(0, Math.floor(+s.act) || 0);
+      if (s.quest?.day)
+        save.quest = {
+          day: String(s.quest.day),
+          p: [0, 1, 2].map((i) => +s.quest.p?.[i] || 0),
+          paid: [0, 1, 2].map((i) => !!s.quest.paid?.[i]),
+        };
+      if (HERO[s.daily?.hero] && save.daily.day === s.daily.day) {
+        save.daily.hero = s.daily.hero;
+        save.daily.diff = s.daily.diff | 0;
+      }
       if (s.me) save.me = cleanMe(s.me);
       if (save.owned.includes(s.bird)) save.bird = s.bird;
       if (s.nick) save.nick = cleanNick(newName(s.nick));
@@ -1297,11 +2748,104 @@
   }
   function store() {
     try {
-      localStorage.setItem('slop-hop', JSON.stringify(save));
+      localStorage.setItem('slopper-rise', JSON.stringify(save));
     } catch {}
     push();
   }
-  const purse = () => Math.max(0, save.earned - save.owned.reduce((n, i) => n + (BIRDS.find((b) => b.id === i).cost || 0), 0));
+  /* ---------- Quests of the day, and levels ---------- */
+  const QUESTS = [
+    { say: (n) => `Climb ${n} posts`, n: [80, 120, 160], of: (w) => w.birds[0].high },
+    { say: (n) => `Beat ${n} boss${n > 1 ? 'es' : ''}`, n: [1, 2, 3], of: (w) => w.bosses },
+    { say: (n) => `Reach combo x${n} in one run`, n: [8, 12, 16], of: (w) => w.best, top: true },
+    { say: (n) => `Ghost ${n} sales DMs`, n: [3, 5, 7], of: (w) => w.ghosted },
+    { say: (n) => `Collect ${n} coins`, n: [30, 45, 60], of: (w) => w.coins },
+    { say: (n) => `Use your super ${n} times`, n: [2, 3, 5], of: (w) => w.ults },
+  ];
+  function todays() {
+    const day = dayKey(),
+      h = hash('quests ' + day),
+      l = shuffled(QUESTS.length, h)
+        .slice(0, 3)
+        .map((k, i) => ({ ...QUESTS[k], need: QUESTS[k].n[(h >>> (i * 3)) % 3] }));
+    if (save.quest.day !== day) save.quest = { day, p: [0, 0, 0], paid: [false, false, false] };
+    return l;
+  }
+  const TITLES = [
+    'Lurker',
+    'Reply Guy',
+    'Poster',
+    'Main Poster',
+    'Thought Leader',
+    'Influencer',
+    'Verified',
+    'Legend',
+  ];
+  const need = (l) => 400 + l * 250,
+    levelOf = (xp) => {
+      let l = 1;
+      while (xp >= need(l)) {
+        xp -= need(l);
+        l++;
+      }
+      return { l, xp, of: need(l), title: TITLES[Math.min(TITLES.length - 1, (l / 3) | 0)] };
+    };
+  function progress(w, n) {
+    /* at the end of a run */
+    const notes = [],
+      q = save.quest,
+      was = levelOf(save.xp).l;
+    let coins = 0;
+    todays().forEach((t, i) => {
+      const v = t.of(w);
+      save.quest.p[i] = Math.min(t.need, t.top ? Math.max(save.quest.p[i], v) : save.quest.p[i] + v);
+      if (save.quest.p[i] >= t.need && !save.quest.paid[i]) {
+        save.quest.paid[i] = true;
+        save.life.quests = (save.life.quests || 0) + 1;
+        coins += 25;
+        notes.push('Quest done');
+      }
+    });
+    save.xp += n;
+    const now = levelOf(save.xp);
+    if (now.l > was) {
+      coins += 10 * (now.l - was);
+      notes.push(`Level ${now.l}`);
+    }
+    if (notes.length) setTimeout(() => play('quest'), 500);
+    return { coins, notes };
+  }
+  function paintRank() {
+    const r = levelOf(save.xp);
+    $('rank').firstElementChild.textContent =
+      `Level ${r.l}${save.wear.title ? ', ' + save.wear.title : ' ' + r.title}`;
+    $('rank').querySelector('s').style.width = (r.xp / r.of) * 100 + '%';
+    todays();
+    const left = save.quest.paid.filter((p) => !p).length;
+    $('qLeft').textContent = left || '';
+    $('qLeft').hidden = !left;
+  }
+  function paintQuests() {
+    $('qList').replaceChildren(
+      ...todays().map((t, i) => {
+        const d = document.createElement('div'),
+          b = document.createElement('b'),
+          e = document.createElement('span'),
+          k = document.createElement('i'),
+          f = document.createElement('s'),
+          v = Math.floor(save.quest.p[i]),
+          done = save.quest.paid[i];
+        if (done) d.className = 'done';
+        b.textContent = t.say(t.need);
+        e.textContent = done ? 'Done, 25 coins' : `${v} of ${t.need}`;
+        f.style.width = (v / t.need) * 100 + '%';
+        k.append(f);
+        d.append(b, e, k);
+        return d;
+      }),
+    );
+  }
+  const purse = () =>
+    Math.max(0, save.earned - save.owned.reduce((n, i) => n + (BIRDS.find((b) => b.id === i).cost || 0), 0));
   (async () => {
     try {
       const [d0, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
@@ -1330,11 +2874,12 @@
     if (!save.set.sound) return;
     try {
       ac ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (!sfx) wire();
       if (ac.state !== 'running') ac.resume().catch(() => {});
     } catch {}
   }
   function tone(type, f0, f1, len, vol, at = 0) {
-    const t = ac.currentTime + at,
+    const t = now() + at,
       o = ac.createOscillator(),
       g = ac.createGain();
     o.type = save.set.retro ? 'square' : type;
@@ -1343,7 +2888,7 @@
     o.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g).connect(ac.destination);
+    o.connect(g).connect(sfx);
     o.start(t);
     o.stop(t + len);
   }
@@ -1481,17 +3026,268 @@
     thread() {
       run('square', [523, 659, 784, 1047, 1319], 0.07, 0.14, 0.05);
     },
+    boss() {
+      tone('sawtooth', 55, 38, 1.5, 0.2);
+      tone('sawtooth', 58, 36, 1.5, 0.16);
+      tone('square', 110, 49, 1.1, 0.06, 0.1);
+      run('sawtooth', [147, 139, 131], 0.3, 0.45, 0.07);
+    },
+    bosshit() {
+      tone('square', 170, 60, 0.14, 0.12);
+      tone('triangle', 1200, 300, 0.12, 0.12);
+    },
+    bossdown() {
+      tone('sawtooth', 300, 30, 1.2, 0.18);
+      run('square', [523, 659, 784, 1047, 1319, 1568], 0.09, 0.3, 0.06);
+      run('triangle', [262, 330, 392, 523], 0.12, 0.5, 0.13);
+    },
+    fled() {
+      run('sine', [523, 392, 330], 0.12, 0.2, 0.1);
+    },
+    act() {
+      run('sawtooth', [196, 294, 392, 587], 0.11, 0.7, 0.05);
+      run('triangle', [392, 587, 784], 0.11, 0.8, 0.1);
+    },
+    ult() {
+      tone('sawtooth', 70, 1400, 0.45, 0.12);
+      tone('sine', 60, 34, 0.8, 0.3, 0.1);
+      run('square', [392, 587, 784, 1175], 0.05, 0.35, 0.06);
+    },
+    ultready() {
+      run('triangle', [784, 988, 1175, 1568], 0.05, 0.3, 0.11);
+    },
+    orb() {
+      run('sine', [1175, 1760], 0.04, 0.12, 0.13);
+      tone('sawtooth', 300, 1400, 0.22, 0.05);
+    },
+    warn() {
+      run('square', [660, 660], 0.12, 0.08, 0.05);
+    },
+    drop() {
+      tone('sawtooth', 900, 120, 0.5, 0.08);
+    },
+    pick() {
+      run('triangle', [523, 659, 784, 1047], 0.06, 0.5, 0.12);
+      tone('sine', 90, 45, 0.4, 0.25);
+    },
+    net() {
+      tone('triangle', 200, 1300, 0.3, 0.15);
+    },
+    second() {
+      run('square', [330, 440, 554, 659, 880], 0.06, 0.25, 0.06);
+    },
+    quest() {
+      run('sine', [784, 988, 1319], 0.08, 0.3, 0.12);
+    },
     hit() {
       tone('sawtooth', 210, 50, 0.3, 0.2);
       tone('square', 90, 40, 0.2, 0.12);
     },
   };
   function play(n) {
-    if (save.set.sound && ac?.state === 'running')
+    if (filming || (save.set.sound && ac?.state === 'running'))
       try {
         SFX[n]();
       } catch {}
-    if (n === 'hit' && !save.set.calm) navigator.vibrate?.(40);
+    if (n === 'hit' && !save.set.calm && !filming) navigator.vibrate?.(40);
+  }
+
+  /* ---------- Music, played live: strings, a pulse, drums and a horn. It grows with combos and bosses. ---------- */
+  let sfx = null,
+    band = null,
+    hall = null;
+  function wire() {
+    /* everything goes through one limiter, with a little echo of a big hall */
+    const out = ac.createDynamicsCompressor();
+    out.threshold.value = -14;
+    out.ratio.value = 5;
+    out.connect(ac.destination);
+    sfx = ac.createGain();
+    band = ac.createGain();
+    band.gain.value = 0;
+    hall = ac.createConvolver();
+    const n = (ac.sampleRate * 1.7) | 0,
+      b = ac.createBuffer(2, n, ac.sampleRate);
+    for (const c of [0, 1]) {
+      const d = b.getChannelData(c);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+    }
+    hall.buffer = b;
+    const wet = ac.createGain();
+    wet.gain.value = 0.32;
+    hall.connect(wet).connect(out);
+    sfx.connect(out);
+    band.connect(out);
+    const s = ac.createGain();
+    s.gain.value = 0.3;
+    sfx.connect(s).connect(hall);
+    band.connect(hall);
+  }
+  const SONGS = [
+    /* root: the low note; prog: a chord a bar, in half steps from the root; tune: one horn note every half bar */
+    {
+      bpm: 104,
+      root: 50,
+      prog: [
+        [0, 3, 7],
+        [-4, 0, 3],
+        [3, 7, 10],
+        [-2, 2, 5],
+      ],
+      tune: [12, 15, 12, 8, 10, 15, 14, 10],
+    },
+    {
+      bpm: 98,
+      root: 47,
+      prog: [
+        [0, 3, 7],
+        [1, 5, 8],
+        [-4, 0, 3],
+        [-5, -1, 2],
+      ],
+      tune: [12, 7, 13, 8, 12, 8, 11, 7],
+    },
+    {
+      bpm: 120,
+      root: 45,
+      prog: [
+        [0, 3, 7],
+        [0, 3, 8],
+        [-2, 2, 5],
+        [-4, 0, 3],
+      ],
+      tune: [12, 10, 12, 15, 14, 10, 8, 7],
+    },
+    {
+      bpm: 112,
+      root: 53,
+      prog: [
+        [0, 4, 7],
+        [-3, 0, 4],
+        [5, 9, 12],
+        [-5, -1, 2],
+      ],
+      tune: [12, 16, 12, 9, 17, 16, 14, 11],
+    },
+    {
+      bpm: 128,
+      root: 44,
+      prog: [
+        [0, 3, 7],
+        [-4, 0, 3],
+        [1, 5, 8],
+        [-1, 2, 7],
+      ],
+      tune: [12, 19, 15, 12, 13, 17, 14, 11],
+    },
+  ];
+  const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+  let beatAt = 0,
+    beatN = 0,
+    heat = 0;
+  function voice(type, n, t, len, vol, { cut = 0, det = 0, at = 0.01, to = 0 } = {}) {
+    const o = ac.createOscillator(),
+      g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(hz(n), t);
+    if (to) o.frequency.exponentialRampToValueAtTime(hz(to), t + len);
+    o.detune.value = det;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + at);
+    g.gain.setValueAtTime(vol, t + Math.max(at, len * 0.55));
+    g.gain.linearRampToValueAtTime(0.0001, t + len);
+    let q = o;
+    if (cut) {
+      const f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = cut;
+      o.connect(f);
+      q = f;
+    }
+    q.connect(g).connect(band);
+    o.start(t);
+    o.stop(t + len + 0.02);
+  }
+  let hiss = null;
+  function noise(t, len, vol, freq, type = 'highpass') {
+    if (!hiss) {
+      hiss = ac.createBuffer(1, ac.sampleRate * 0.4, ac.sampleRate);
+      const d = hiss.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const s = ac.createBufferSource(),
+      f = ac.createBiquadFilter(),
+      g = ac.createGain();
+    s.buffer = hiss;
+    f.type = type;
+    f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(f).connect(g).connect(band);
+    s.start(t);
+    s.stop(t + len);
+  }
+  const drum = (t, v = 1) => {
+    voice('sine', 45, t, 0.32, 0.34 * v, { at: 0.004, to: 26 });
+    noise(t, 0.06, 0.1 * v, 900, 'lowpass');
+  };
+  function music() {
+    if (!ac || (ac.state !== 'running' && !filming) || !band) return;
+    const w = world,
+      on = filming || (save.set.sound && save.set.music !== false),
+      quiet = state === 'paused' || state === 'pick';
+    band.gain.setTargetAtTime(on ? (quiet ? 0.22 : state === 'over' ? 0.4 : 0.75) : 0, now(), 0.12);
+    if (!on) return;
+    const want =
+      !w || (state !== 'play' && state !== 'reel')
+        ? 0
+        : (w.boss && !w.boss.dead) || w.mega || w.combo >= 7 || lord.near > 0.6
+          ? 2
+          : 1;
+    const s = SONGS[(w ? w.act : 0) % 5],
+      st = 60 / s.bpm / 4;
+    if (beatAt < now()) beatAt = now() + 0.05;
+    while (beatAt < now() + 0.22) {
+      const t = beatAt,
+        k = beatN % 16,
+        bar = (beatN >> 4) % 4,
+        ch = s.prog[bar],
+        R = s.root;
+      if (k % 4 === 0) heat = want;
+      if (k === 0)
+        for (const [i, n] of ch.entries())
+          for (const d of [-7, 7])
+            voice('sawtooth', R + n + (i ? 0 : -12), t, st * 16.5, 0.022 + (heat === 2 ? 0.008 : 0), {
+              cut: heat === 2 ? 1100 : 650,
+              det: d,
+              at: st * 3,
+            });
+      if (heat === 0 && k % 4 === 0)
+        voice('triangle', R + 24 + ch[(k / 4) % 3], t, st * 5, 0.045, { at: 0.01 });
+      if (heat > 0) {
+        if (k % 2 === 0)
+          voice('sawtooth', R - 12 + ch[0] + (k === 6 || k === 14 ? 12 : 0), t, st * 1.7, 0.07, { cut: 420 });
+        if ([0, 2, 3, 6, 8, 10, 11, 14].includes(k))
+          voice('triangle', R + 12 + ch[(k * 5 + bar) % 3], t, st * 1.4, 0.035);
+        if (k === 0 || k === 6 || k === 10) drum(t, k ? 0.6 : 1);
+        if (k % 4 === 2) noise(t, 0.05, 0.022, 7000);
+      }
+      if (heat === 2) {
+        if (k === 4 || k === 12) {
+          noise(t, 0.17, 0.1, 1600);
+          drum(t, 0.5);
+        }
+        if (k === 8 || k === 14 || k === 15) drum(t, 0.75);
+        noise(t, 0.03, 0.016, 8000);
+        if (k % 8 === 0) {
+          const n = R + s.tune[bar * 2 + k / 8];
+          for (const d of [-5, 5]) voice('sawtooth', n, t, st * 7.4, 0.036, { cut: 1700, det: d, at: 0.05 });
+          voice('square', n - 12, t, st * 7.4, 0.014, { cut: 900, at: 0.05 });
+        }
+      }
+      beatAt += st;
+      beatN++;
+    }
   }
 
   /* ---------- Scenery ---------- */
@@ -1581,7 +3377,12 @@
     for (const l of $('kinds').textContent.trim().split('\n')) {
       const [name, t, kind, ...args] = l.split('|').map((q) => q.trim()),
         by = (n) => POSTS.find((q) => q[0].name === n)[0];
-      POSTS.push([by(name), t, 1 + ((k++ * 5) % 23) + 'h', { kind, args, by: kind === 'quote' ? by(args[0]) : null }]);
+      POSTS.push([
+        by(name),
+        t,
+        1 + ((k++ * 5) % 23) + 'h',
+        { kind, args, by: kind === 'quote' ? by(args[0]) : null },
+      ]);
     }
   }
   const shuffled = (n, seed) => {
@@ -1612,18 +3413,20 @@
     lx = low.getContext('2d', { alpha: false });
   let x = mx;
   const retro = () => save.set.retro;
-  const drawn = new Map(); /* the newest pictures of posts; old ones are dropped */
+  let drawn = new Map(); /* the newest pictures of posts; old ones are dropped */
   let S = 1,
     VW = 360,
     VH = 640,
     OX = 0,
+    DY = 0,
+    safeB = 0,
     art = {}; /* OX: left edge of the timeline */
   function widen() {
     /* never during a run: the width is part of the course */
     const k = innerWidth / innerHeight,
       on = k > 0.95,
       to = on ? Math.min(1500, Math.round(k * FULL)) : 360;
-    if (to === W || ['ready', 'play', 'paused', 'count', 'fall'].includes(state)) return;
+    if (to === W || ['ready', 'play', 'paused', 'count', 'fall', 'pick'].includes(state)) return;
     W = to;
     PLAINW = on ? 310 : 170;
     BIGW = on ? 320 : 214;
@@ -1632,7 +3435,7 @@
     menuWorld = null;
     world = null;
   }
-  const VER = () => 2e4 + W + (byHand() ? 0.5 : 0);
+  const VER = () => 4e4 + W + (byHand() ? 0.5 : 0);
   let sized = '';
   function resize() {
     if (state !== 'over') widen();
@@ -1764,23 +3567,889 @@
     g.lineTo(a + w * 0.48, b + h - 1);
     g.fill();
   }
-  function backdrop(i) {
-    /* plain, so the posts stand out; a little lighter at the top */
-    if (!art.sky || art.sky.i !== i) {
-      const f = x.createLinearGradient(0, 0, 0, VH);
-      f.addColorStop(0, SCENES[i].top);
-      f.addColorStop(1, SCENES[i].bg);
-      art.sky = { i, f };
+
+  /* ---------- The painted world: five places, five bosses. Everything is painted once and then moved. ---------- */
+  const PLACES = [
+    {
+      top: '#2b3f96',
+      mid: '#16205a',
+      low: '#090d2a',
+      far: '#22327e',
+      near: '#1a2768',
+      lit: '#4661c4',
+      dust: '#9fb4ff',
+    },
+    {
+      top: '#5a2391',
+      mid: '#2c0f55',
+      low: '#110524',
+      far: '#43196f',
+      near: '#200a40',
+      lit: '#4fd6b0',
+      dust: '#7dffd4',
+    },
+    {
+      top: '#a03a17',
+      mid: '#4d1614',
+      low: '#1a070d',
+      far: '#66201a',
+      near: '#2c0c10',
+      lit: '#ff9a3d',
+      dust: '#ffc46b',
+    },
+    {
+      top: '#5aa5dd',
+      mid: '#2d67ae',
+      low: '#17356f',
+      far: '#6fb2e2',
+      near: '#8cc6ec',
+      lit: '#d8f1ff',
+      dust: '#ffffff',
+    },
+    {
+      top: '#401687',
+      mid: '#1a0746',
+      low: '#050213',
+      far: '#33117a',
+      near: '#5a2ab0',
+      lit: '#ff7ae3',
+      dust: '#ffffff',
+    },
+  ];
+  const PH = 900; /* a layer repeats after this much height */
+  function plate(a, l) {
+    return (art['pl' + a + l] ??= (() => {
+      const k = Math.min(S, W > 400 ? 1.6 : 3),
+        c = document.createElement('canvas');
+      c.width = Math.ceil(W * k);
+      c.height = PH * k;
+      const g = c.getContext('2d'),
+        r = rng(a * 77 + l * 13 + 5),
+        p = PLACES[a],
+        n = Math.max(1, W / 360);
+      g.scale(c.width / W, c.height / PH);
+      g.lineCap = g.lineJoin = 'round';
+      const thrice = (y, f) => {
+          for (const o of [-PH, 0, PH]) {
+            if (y + o < -260 || y + o > PH + 260) continue;
+            g.save();
+            g.translate(0, y + o);
+            f();
+            g.restore();
+          }
+        },
+        put = (count, f) => {
+          for (let i = 0; i < count; i++) {
+            const X = r() * W,
+              Y = ((i + r() * 0.6) / count) * PH,
+              q = [r(), r(), r(), r(), r(), r()];
+            thrice(Y, () => {
+              g.save();
+              g.translate(X, 0);
+              f(q, i, X);
+              g.restore();
+            });
+          }
+        };
+      const wall = (amp, base, c) => {
+        for (const s of [0, 1]) {
+          g.fillStyle = c;
+          g.beginPath();
+          const e = (y) =>
+            base +
+            amp *
+              (Math.sin((y / PH) * TAU * 2 + s * 2) +
+                0.6 * Math.sin((y / PH) * TAU * 5 + s) +
+                0.35 * Math.sin((y / PH) * TAU * 11 + s * 3));
+          g.moveTo(s ? W + 2 : -2, -2);
+          for (let y = -2; y <= PH + 2; y += 9) g.lineTo(s ? W - e(y) : e(y), y);
+          g.lineTo(s ? W + 2 : -2, PH + 2);
+          g.fill();
+        }
+      };
+      const gear = (R, t, c, h) => {
+        g.fillStyle = c;
+        g.beginPath();
+        for (let i = 0; i < t * 4; i++) {
+          const u = (i / (t * 4)) * TAU,
+            q = i % 4 < 2 ? R : R * 0.82;
+          g.lineTo(Math.cos(u) * q, Math.sin(u) * q);
+        }
+        g.fill();
+        g.fillStyle = h;
+        dot(g, 0, 0, R * 0.5);
+        g.fillStyle = c;
+        dot(g, 0, 0, R * 0.2);
+      };
+      if (a === 0) {
+        /* floating islands of old phones, and lanterns */
+        if (!l)
+          put(5 * n, (q) => {
+            g.rotate((q[0] - 0.5) * 0.7);
+            const w = 70 + q[1] * 70,
+              h = w * 1.7;
+            g.fillStyle = p.far;
+            box(g, -w / 2, -h / 2, w, h, 14);
+            g.globalAlpha = 0.35;
+            g.fillStyle = p.lit;
+            box(g, -w / 2 + 9, -h / 2 + 14, w - 18, h * 0.3, 6);
+            for (let i = 0; i < 4; i++)
+              box(
+                g,
+                -w / 2 + 9,
+                -h / 2 + h * 0.42 + i * h * 0.12,
+                (w - 18) * (0.5 + q[i] * 0.5),
+                h * 0.05,
+                3,
+              );
+          });
+        else
+          put(4 * n, (q) => {
+            const w = 60 + q[0] * 80;
+            g.fillStyle = p.near;
+            g.beginPath();
+            g.moveTo(-w, 0);
+            g.quadraticCurveTo(-w * 0.6, 20, -w * 0.35, w * 0.5);
+            g.lineTo(-w * 0.1, w * 0.8);
+            g.lineTo(w * 0.15, w * 0.45);
+            g.quadraticCurveTo(w * 0.7, 24, w, 0);
+            g.fill();
+            g.fillStyle = '#26357f';
+            g.beginPath();
+            g.ellipse(0, 0, w, w * 0.17, 0, 0, TAU);
+            g.fill();
+            for (let i = 0; i < 4; i++) {
+              const h = 20 + q[i + 1] * 46,
+                X = -w * 0.6 + i * w * 0.36;
+              g.fillStyle = p.near;
+              box(g, X, -h, w * 0.24, h + 4, 4);
+              g.fillStyle = 'rgba(255,205,110,.55)';
+              for (let y = -h + 8; y < -8; y += 11) g.fillRect(X + w * 0.07, y, w * 0.1, 4);
+            }
+          });
+      }
+      if (a === 1) {
+        /* a cave with glowing mushrooms */
+        if (!l) {
+          wall(26, 46, p.far);
+          put(6 * n, (q) => {
+            g.fillStyle = p.far;
+            const w = 16 + q[0] * 20;
+            g.beginPath();
+            g.moveTo(-w, -90);
+            g.lineTo(w, -90);
+            g.lineTo(0, 30 + q[1] * 90);
+            g.fill();
+          });
+        } else {
+          wall(13, 14, p.near);
+          for (let i = 0; i < 9; i++) {
+            const s = i % 2,
+              Y = ((i + r() * 0.5) / 9) * PH,
+              z = 0.7 + r() * 0.8;
+            thrice(Y, () => {
+              g.translate(s ? W - 24 : 24, 0);
+              g.scale(s ? -z : z, z);
+              g.rotate(0.5);
+              const f = g.createRadialGradient(0, -26, 2, 0, -26, 44);
+              f.addColorStop(0, 'rgba(79,214,176,.4)');
+              f.addColorStop(1, 'rgba(79,214,176,0)');
+              g.fillStyle = f;
+              g.fillRect(-46, -72, 92, 92);
+              g.fillStyle = '#8fe6cf';
+              box(g, -3.5, -24, 7, 30, 3);
+              g.fillStyle = '#2fae8c';
+              g.beginPath();
+              g.ellipse(0, -22, 20, 17, 0, Math.PI, TAU);
+              g.fill();
+              g.fillStyle = '#b8ffe9';
+              dot(g, -8, -28, 2.6);
+              dot(g, 3, -33, 3);
+              dot(g, 10, -26, 2);
+            });
+          }
+        }
+      }
+      if (a === 2) {
+        /* pipes, gears and fire */
+        if (!l)
+          put(5 * n, (q, i) => {
+            gear(40 + q[0] * 60, 8 + ((q[1] * 6) | 0), p.far, '#4d1614');
+          });
+        else {
+          for (const s of [0, 1]) {
+            const X = s ? W - 26 : 0;
+            g.fillStyle = p.near;
+            g.fillRect(X, 0, 26, PH);
+            g.fillStyle = '#46151a';
+            g.fillRect(X + (s ? 16 : 4), 0, 5, PH);
+          }
+          for (let i = 0; i < 7; i++) {
+            const s = i % 2,
+              Y = ((i + 0.5) / 7) * PH;
+            thrice(Y, () => {
+              g.translate(s ? W - 18 : 18, 0);
+              const f = g.createRadialGradient(0, 0, 4, 0, 0, 60);
+              f.addColorStop(0, 'rgba(255,154,61,.5)');
+              f.addColorStop(1, 'rgba(255,154,61,0)');
+              g.fillStyle = f;
+              g.fillRect(-60, -60, 120, 120);
+              g.fillStyle = '#46151a';
+              box(g, -23, -20, 46, 40, 8);
+              g.fillStyle = '#ff9a3d';
+              box(g, -15, -12, 30, 24, 5);
+              g.fillStyle = '#ffe08a';
+              box(g, -10, -2, 20, 14, 4);
+              g.fillStyle = '#46151a';
+              for (const o of [-8, 0, 8]) g.fillRect(o - 1.5, -12, 3, 24);
+            });
+          }
+        }
+      }
+      if (a === 3) {
+        /* clouds, and towers of servers in them */
+        if (!l)
+          put(3 * n, (q) => {
+            g.globalAlpha = 0.45;
+            g.fillStyle = '#3f7cc2';
+            const w = 44 + q[0] * 30;
+            box(g, -w / 2, -130, w, 260, 6);
+            for (let y = -120; y < 120; y += 17) {
+              g.fillStyle = '#2d67ae';
+              box(g, -w / 2 + 5, y, w - 10, 11, 3);
+              g.fillStyle = q[(((y + 120) / 17) % 5) | 0] > 0.5 ? '#9dffc9' : '#ffd98a';
+              g.fillRect(w / 2 - 14, y + 4, 4, 3);
+            }
+          });
+        put((l ? 4 : 5) * n, (q) => {
+          g.globalAlpha = l ? 0.3 : 0.38;
+          g.fillStyle = l ? p.near : p.far;
+          const z = 1 + q[0] * 1.1;
+          for (const [X, Y, R] of [
+            [-44, 8, 22],
+            [-16, -8, 32],
+            [20, -4, 28],
+            [48, 10, 18],
+          ])
+            dot(g, X * z, Y * z, R * z);
+          box(g, -62 * z, 6 * z, 126 * z, 24 * z, 12 * z);
+        });
+      }
+      if (a === 4) {
+        /* stars, a ringed planet, crystals */
+        if (!l) {
+          for (let i = 0; i < 90 * n; i++) {
+            g.globalAlpha = 0.25 + r() * 0.6;
+            g.fillStyle = r() < 0.8 ? '#fff' : '#ffc9f3';
+            dot(g, r() * W, r() * PH, 0.5 + r() * 1.2);
+          }
+          g.globalAlpha = 1;
+          put(2 * n, (q) => {
+            const R = 36 + q[0] * 36,
+              f = g.createRadialGradient(-R * 0.4, -R * 0.4, 2, 0, 0, R * 1.1);
+            f.addColorStop(0, q[1] > 0.5 ? '#7a45d8' : '#b23a96');
+            f.addColorStop(1, '#1f0850');
+            g.fillStyle = f;
+            dot(g, 0, 0, R);
+            g.strokeStyle = 'rgba(255,180,240,.3)';
+            g.lineWidth = 5;
+            g.beginPath();
+            g.ellipse(0, 0, R * 1.65, R * 0.36, -0.35, 0, TAU);
+            g.stroke();
+          });
+        } else
+          put(6 * n, (q) => {
+            g.rotate(q[0] * TAU);
+            g.globalAlpha = 0.5;
+            const h = 26 + q[1] * 34;
+            poly(g, '#4a1fa0', 0, -h, 11, -h * 0.3, 6, h * 0.7, -6, h * 0.7, -11, -h * 0.3);
+            poly(g, '#7d4be0', 0, -h, 11, -h * 0.3, 2, -h * 0.2);
+          });
+      }
+      return c;
+    })());
+  }
+  function scenery(a) {
+    return (art['sc' + a] ??= (() => {
+      /* sky, both layers and the glitter in one solid picture: one draw per frame, so phones stay smooth */
+      const k = Math.min(S, W > 400 ? 1.6 : 3),
+        c = document.createElement('canvas'),
+        p = PLACES[a],
+        r = rng(a + 40);
+      c.width = Math.round(W * k);
+      c.height = Math.round(PH * k);
+      const g = c.getContext('2d', { alpha: false });
+      g.scale(c.width / W, c.height / PH);
+      const f = g.createLinearGradient(0, 0, 0, PH);
+      [p.top, p.mid, p.low, p.mid, p.top].forEach((q, i) => f.addColorStop(i / 4, q));
+      g.fillStyle = f;
+      g.fillRect(0, 0, W, PH);
+      for (const l of [0, 1]) {
+        const q = plate(a, l);
+        g.drawImage(q, 0, 0, W, PH);
+        q.width = 0;
+        delete art['pl' + a + l];
+      }
+      g.fillStyle = p.dust;
+      for (let i = 0; i < (34 * W) / 360; i++) {
+        g.globalAlpha = 0.12 + r() * 0.3;
+        dot(g, r() * W, 6 + r() * (PH - 12), 0.8 + r() * 1.3);
+      }
+      return c;
+    })());
+  }
+  function backdrop(a, cam) {
+    const p = PLACES[a % 5],
+      c = scenery(a % 5);
+    if (VW > W + 1) {
+      x.fillStyle = p.low;
+      x.fillRect(0, 0, VW, VH);
     }
-    x.fillStyle = art.sky.f;
-    x.fillRect(0, 0, VW, VH);
+    /* pixel for pixel where it can be, which costs a phone almost nothing */
+    x.save();
+    x.setTransform(1, 0, 0, 1, 0, DY);
+    const z = (W * S) / c.width,
+      one = c.height * z,
+      X = Math.round(OX * S),
+      same = Math.abs(z - 1) < 0.003;
+    for (let y = Math.round(((cam * 0.2 * S) % one) - one); y < VH * S; y += same ? c.height : one)
+      if (y > -one) same ? x.drawImage(c, X, y) : x.drawImage(c, X, y, W * S, one + 1);
+    x.restore();
+    if (save.set.calm) return;
+    x.fillStyle = p.dust;
+    const up = a % 5 === 2 || a % 5 === 1 ? -1 : 1;
+    x.globalAlpha = 0.4;
+    for (let i = 0; i < 7; i++) {
+      const u = (i * 0.618) % 1,
+        s = 14 + ((i * 7) % 22),
+        m = ((((i * 113 + clock * s * up + cam * (0.35 + u * 0.3)) % (VH + 20)) + VH + 20) % (VH + 20)) - 10;
+      x.fillRect(OX + u * W + Math.sin(clock * 0.6 + i) * 14, m, 2, 2);
+    }
+    x.globalAlpha = 1;
+  }
+  const RIM = '#170b26';
+  function ball(g, X, Y, rx, ry, a, b, edge = 4) {
+    const f = g.createRadialGradient(X - rx * 0.35, Y - ry * 0.5, rx * 0.1, X, Y, Math.max(rx, ry) * 1.15);
+    f.addColorStop(0, a);
+    f.addColorStop(1, b);
+    g.fillStyle = f;
+    g.beginPath();
+    g.ellipse(X, Y, rx, ry, 0, 0, TAU);
+    g.fill();
+    if (edge) {
+      g.strokeStyle = RIM;
+      g.lineWidth = edge;
+      g.stroke();
+    }
+  }
+  const shape = (g, fill, line, ...p) => {
+    g.beginPath();
+    g.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+    if (line) {
+      g.strokeStyle = RIM;
+      g.lineWidth = line;
+      g.stroke();
+    }
+  };
+  const vert = (g, y0, y1, ...c) => {
+    const f = g.createLinearGradient(0, y0, 0, y1);
+    c.forEach((q, i) => f.addColorStop(i / (c.length - 1), q));
+    return f;
+  };
+  const crownOn = (g, y, s = 1) => {
+    g.save();
+    g.translate(0, y);
+    g.scale(s, s);
+    shape(
+      g,
+      vert(g, -30, 8, '#fff1a8', '#ffc628', '#c97a12'),
+      4,
+      -32,
+      8,
+      -38,
+      -20,
+      -20,
+      -6,
+      -11,
+      -28,
+      0,
+      -9,
+      11,
+      -28,
+      20,
+      -6,
+      38,
+      -20,
+      32,
+      8,
+    );
+    g.fillStyle = '#ff2d63';
+    dot(g, 0, 0, 4.5);
+    g.fillStyle = '#4fd6ff';
+    dot(g, -19, 2, 3);
+    dot(g, 19, 2, 3);
+    g.restore();
+  };
+  const brows = (g, x0, y0, w, c = RIM) => {
+    g.strokeStyle = c;
+    g.lineWidth = 8;
+    g.lineCap = 'round';
+    for (const s of [-1, 1]) trail(g, s * (x0 + w), y0 - 9, s * (x0 - w * 0.7), y0 + 4);
+  };
+  const PAINT = [
+    (g) => {
+      /* The Reply King: an angry speech bubble with a crown */
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(s * 72, 24);
+        g.scale(s, 1);
+        ball(g, 0, 0, 15, 13, '#ffb0bd', '#d5304f');
+        g.strokeStyle = RIM;
+        g.lineWidth = 13;
+        g.lineCap = 'round';
+        trail(g, 6, -6, 14, -28);
+        g.strokeStyle = '#ff8a9d';
+        g.lineWidth = 7;
+        trail(g, 6, -6, 14, -28);
+        g.restore();
+      }
+      g.beginPath();
+      g.roundRect(-64, -42, 128, 82, 34);
+      g.moveTo(-28, 38);
+      g.lineTo(-40, 64);
+      g.lineTo(-2, 39);
+      g.fillStyle = vert(g, -42, 60, '#ff8fa0', '#ee3355', '#a3123a');
+      g.lineWidth = 9;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,.28)';
+      box(g, -48, -35, 96, 11, 6);
+      g.fillStyle = RIM;
+      g.beginPath();
+      g.roundRect(-30, 15, 60, 17, 8);
+      g.fill();
+      g.fillStyle = '#fff';
+      for (let i = 0; i < 5; i++) poly(g, '#fff', -26 + i * 11, 15, -16 + i * 11, 15, -21 + i * 11, 23);
+      brows(g, 22, -20, 12);
+      g.strokeStyle = '#ffd34d';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(22, -2, 16, 0, TAU);
+      g.stroke();
+      trail(g, 36, 8, 42, 30);
+      crownOn(g, -46);
+    },
+    (g) => {
+      /* The Funnel Baron: brass, a moustache and a top hat */
+      shape(
+        g,
+        vert(g, -30, 66, '#ffe58a', '#f0a51e', '#8a4a0c'),
+        5,
+        -70,
+        -30,
+        70,
+        -30,
+        22,
+        30,
+        16,
+        66,
+        -16,
+        66,
+        -22,
+        30,
+      );
+      shape(g, 'rgba(255,255,255,.3)', 0, -58, -24, -34, -24, -12, 24, -18, 28);
+      g.beginPath();
+      g.ellipse(0, -30, 72, 13, 0, 0, TAU);
+      g.fillStyle = '#b8690f';
+      g.fill();
+      g.lineWidth = 5;
+      g.strokeStyle = RIM;
+      g.stroke();
+      g.fillStyle = RIM;
+      g.beginPath();
+      g.roundRect(-34, -78, 68, 46, 6);
+      g.fill();
+      g.beginPath();
+      g.ellipse(0, -34, 50, 9, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = '#3d2560';
+      box(g, -30, -74, 60, 36, 4);
+      g.fillStyle = '#e2304f';
+      g.fillRect(-32, -48, 64, 9);
+      coin(g, 0, -44, 0);
+      g.lineWidth = 0;
+      g.fillStyle = '#5b2c0a';
+      g.beginPath();
+      g.moveTo(0, 8);
+      g.bezierCurveTo(-14, -4, -30, 4, -44, -6);
+      g.bezierCurveTo(-42, 20, -14, 24, 0, 13);
+      g.bezierCurveTo(14, 24, 42, 20, 44, -6);
+      g.bezierCurveTo(30, 4, 14, -4, 0, 8);
+      g.fill();
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(s * 76, -2);
+        g.rotate(s * 0.5);
+        ball(g, 0, 0, 12, 15, '#ffe58a', '#c97a12');
+        g.restore();
+      }
+    },
+    (g) => {
+      /* The Hype Hydra: three heads, one pitch */
+      ball(g, 0, 54, 56, 20, '#2fae6d', '#0c4a35');
+      for (const [X, Y, z, c, d] of [
+        [-50, -10, 0.82, '#8dffb6', '#1c9a5b'],
+        [50, -10, 0.82, '#8dffb6', '#1c9a5b'],
+        [0, -26, 1.05, '#c8ff8a', '#3bb32e'],
+      ]) {
+        g.lineCap = 'round';
+        g.strokeStyle = RIM;
+        g.lineWidth = 26 * z;
+        g.beginPath();
+        g.moveTo(X * 0.3, 52);
+        g.quadraticCurveTo(X * 1.2, 30, X, Y + 8);
+        g.stroke();
+        g.strokeStyle = d;
+        g.lineWidth = 18 * z;
+        g.stroke();
+        g.save();
+        g.translate(X, Y);
+        g.scale(z, z);
+        for (const s of [-1, 1]) shape(g, '#ffd34d', 3, s * 12, -18, s * 25, -42, s * 24, -12);
+        ball(g, 0, 0, 29, 24, c, d);
+        g.fillStyle = RIM;
+        box(g, -17, 7, 34, 11, 5);
+        for (let i = 0; i < 4; i++) poly(g, '#fff', -15 + i * 8, 7, -8 + i * 8, 7, -11.5 + i * 8, 13);
+        brows(g, 9, -15, 7);
+        g.restore();
+      }
+    },
+    (g) => {
+      /* The Algorithm: an eye in a brass machine */
+      for (let i = 0; i < 7; i++) {
+        const a = 0.35 + i * 0.4;
+        g.strokeStyle = RIM;
+        g.lineWidth = 11;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(Math.cos(a) * 50, Math.sin(a) * 50);
+        g.quadraticCurveTo(
+          Math.cos(a) * 70,
+          Math.sin(a) * 66 + 8,
+          Math.cos(a) * 66 + (i % 2 ? 9 : -9),
+          Math.sin(a) * 74,
+        );
+        g.stroke();
+        g.strokeStyle = i % 2 ? '#4fb8f0' : '#7a5cf0';
+        g.lineWidth = 5.5;
+        g.stroke();
+      }
+      g.beginPath();
+      for (let i = 0; i < 48; i++) {
+        const u = (i / 48) * TAU,
+          q = i % 4 < 2 ? 64 : 55;
+        g.lineTo(Math.cos(u) * q, Math.sin(u) * q);
+      }
+      g.closePath();
+      g.fillStyle = vert(g, -64, 64, '#ffe9a0', '#d99a1f', '#7a430d');
+      g.fill();
+      g.strokeStyle = RIM;
+      g.lineWidth = 5;
+      g.stroke();
+      ball(g, 0, 0, 47, 47, '#33457f', '#0c1436');
+      ball(g, 0, 0, 38, 38, '#ffffff', '#a9cdf0', 3);
+      g.strokeStyle = 'rgba(226,48,79,.5)';
+      g.lineWidth = 1.8;
+      for (let i = 0; i < 9; i++) {
+        const u = i * 0.7;
+        trail(g, Math.cos(u) * 36, Math.sin(u) * 36, Math.cos(u + 0.1) * 28, Math.sin(u + 0.1) * 28);
+      }
+      for (const s of [-1, 1]) {
+        g.fillStyle = '#ff3b5c';
+        dot(g, s * 58, 0, 4.5);
+      }
+    },
+    (g) => {
+      /* The Feed Titan: a giant's head made of posts */
+      for (const s of [-1, 1]) shape(g, '#4f1aa6', 4, s * 40, -36, s * 76, -72, s * 66, -14);
+      shape(
+        g,
+        vert(g, -52, 62, '#a06bff', '#5b22c4', '#26075e'),
+        6,
+        -58,
+        -40,
+        -28,
+        -56,
+        28,
+        -56,
+        58,
+        -40,
+        68,
+        4,
+        46,
+        40,
+        24,
+        60,
+        -24,
+        60,
+        -46,
+        40,
+        -68,
+        4,
+      );
+      for (const [X, Y, w, u] of [
+        [-30, -40, 38, -0.12],
+        [24, -42, 42, 0.1],
+        [-48, 22, 32, 0.3],
+        [46, 24, 32, -0.3],
+        [0, 50, 34, 0],
+      ]) {
+        g.save();
+        g.translate(X, Y);
+        g.rotate(u);
+        g.fillStyle = RIM;
+        box(g, -w / 2 - 2, -9, w + 4, 19, 5);
+        g.fillStyle = '#fff';
+        box(g, -w / 2, -7, w, 15, 4);
+        g.fillStyle = ['#ff5a70', '#7cc4ff', '#ffd34d'][Math.abs(X) % 3];
+        dot(g, -w / 2 + 6, 0, 3.4);
+        g.fillStyle = '#aab4c0';
+        g.fillRect(-w / 2 + 12, -3, w * 0.5, 2.5);
+        g.fillRect(-w / 2 + 12, 2, w * 0.35, 2.5);
+        g.restore();
+      }
+      g.fillStyle = RIM;
+      box(g, -32, 14, 64, 22, 7);
+      for (let i = 0; i < 5; i++) {
+        poly(g, '#c9ff70', -29 + i * 12, 14, -19 + i * 12, 14, -24 + i * 12, 23);
+        poly(g, '#c9ff70', -23 + i * 12, 36, -13 + i * 12, 36, -18 + i * 12, 27);
+      }
+      brows(g, 25, -28, 14, '#c9ff70');
+    },
+  ];
+  const bossArt = (k) =>
+    (art['boss' + k] ??= sheet(200, 180, (g) => {
+      g.translate(100, 92);
+      PAINT[k](g);
+    }));
+  function drawBoss(w, at) {
+    const B = w.boss,
+      b = w.birds[0];
+    if (!B || w.mega?.k === 'grass') return;
+    const d = BOSSES[B.k],
+      t = save.set.calm ? 0 : clock,
+      hit = w.tick - B.hit,
+      y = at(w.cam + B.h) + Math.sin(t * 2.2) * 5,
+      rage = B.hp <= B.max * 0.4,
+      k = B.dead && !B.fled ? Math.max(0, 1 - B.dead / 140) : 1;
+    if (k <= 0) return;
+    const z = 0.86 * (1 + (hit < 12 ? 0.12 * (1 - hit / 12) : 0)) * (0.3 + 0.7 * k);
+    x.save();
+    x.translate(B.x + (B.dead || hit < 10 ? Math.sin(clock * 70) * 4 : 0), y);
+    if (!B.dead && !save.set.calm) {
+      x.globalAlpha = rage ? 0.34 : 0.2;
+      rays(0, 0, 10, 120, rage ? '#ff3b5c' : d.c, t * 0.4);
+      x.globalAlpha = 1;
+    }
+    x.scale(z, z);
+    x.rotate(B.dead && !B.fled ? B.dead * 0.02 : Math.sin(t * 1.4) * 0.05);
+    x.drawImage(bossArt(B.k), -100, -92, 200, 180);
+    for (const [X, Y, r, q] of d.eyes) {
+      const dx = b.x - B.x - X,
+        dy = at(b.y) - y - Y,
+        m = Math.hypot(dx, dy) || 1;
+      x.fillStyle = RIM;
+      dot(x, X, Y, r + 2.5);
+      x.fillStyle = B.stun > 0 ? '#c9efff' : '#fffbe0';
+      dot(x, X, Y, r);
+      x.fillStyle = rage ? '#ff2d50' : d.c;
+      dot(x, X + (dx / m) * (r - q - 1), Y + (dy / m) * (r - q - 1), q + 1);
+      x.fillStyle = '#14051f';
+      dot(x, X + (dx / m) * (r - q - 0.5), Y + (dy / m) * (r - q - 0.5), q * 0.6);
+      x.fillStyle = '#fff';
+      dot(x, X - r * 0.3, Y - r * 0.35, r * 0.17);
+    }
+    if (hit < 6) {
+      x.globalAlpha = 0.55;
+      x.globalCompositeOperation = 'lighter';
+      x.drawImage(bossArt(B.k), -100, -92, 200, 180);
+      x.globalCompositeOperation = 'source-over';
+      x.globalAlpha = 1;
+    }
+    x.restore();
+    if (B.stun > 0) tag('Frozen', B.x, y + 66, 14, '#bdeeff');
+    else if (B.t > 130 && B.t < 330) tag(d.say, B.x, y + 74, 15, '#fff');
+  }
+  function drawFlying(w, at) {
+    for (const s of w.drops) {
+      if (s.t < 110) {
+        const a = save.set.calm ? 0.28 : 0.18 + 0.16 * Math.sin(s.t * 0.35);
+        x.fillStyle = `rgba(255,45,80,${a.toFixed(3)})`;
+        x.fillRect(s.x - 28, headH, 56, VH);
+        x.fillStyle = '#ff3b5c';
+        x.fillRect(s.x - 28, headH, 2, VH);
+        x.fillRect(s.x + 26, headH, 2, VH);
+        const y = headH + 118;
+        poly(x, '#ff3b5c', s.x, y - 17, s.x + 19, y + 15, s.x - 19, y + 15);
+        x.fillStyle = '#fff';
+        x.fillRect(s.x - 2, y - 6, 4, 11);
+        dot(x, s.x, y + 9, 2.3);
+        continue;
+      }
+      const y = at(s.y);
+      if (y > VH + 60) continue;
+      x.fillStyle = 'rgba(255,90,60,.3)';
+      x.fillRect(s.x - 16, y - 130, 32, 130);
+      x.drawImage(
+        (art.drop ??= sheet(76, 76, (g) => {
+          g.translate(38, 38);
+          ball(g, 0, 0, 31, 31, '#ffb36b', '#b3202f');
+          g.fillStyle = '#fff';
+          g.beginPath();
+          g.arc(0, -2, 13, Math.PI, TAU);
+          g.lineTo(16, 11);
+          g.lineTo(-16, 11);
+          g.fill();
+          dot(g, 0, 15, 4.5);
+          g.fillStyle = '#ffd34d';
+          dot(g, 14, -15, 8);
+          g.fillStyle = RIM;
+          g.font = '800 11px "Libre Franklin",sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText('1', 14, -14.5);
+        })),
+        s.x - 38,
+        y - 38,
+        76,
+        76,
+      );
+    }
+    for (const s of w.bolts) {
+      if (s.t < 0) continue;
+      const y = at(s.y);
+      x.fillStyle = 'rgba(255,226,122,.35)';
+      dot(x, s.x, y + 9, 9);
+      dot(x, s.x, y, 15);
+      x.drawImage(icon('bolt'), s.x - 15, y - 15, 30, 30);
+    }
+  }
+  /* A name in gold, on a dark band across the screen: for acts and bosses. */
+  let banner = null;
+  const gold = (t, z) =>
+    note('gold' + t + z + S, () => {
+      x.font = `400 ${z}px "Titan One","Libre Franklin",sans-serif`;
+      const w = Math.ceil(x.measureText(t).width + z * 0.5),
+        h = Math.ceil(z * 1.7),
+        c = sheet(w, h, (g) => {
+          g.font = `400 ${z}px "Titan One","Libre Franklin",sans-serif`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.lineJoin = 'round';
+          g.strokeStyle = '#2a1030';
+          g.lineWidth = z * 0.24;
+          g.strokeText(t, w / 2, h / 2 + z * 0.07);
+          g.strokeText(t, w / 2, h / 2);
+          g.fillStyle = vert(
+            g,
+            h / 2 - z * 0.45,
+            h / 2 + z * 0.45,
+            '#fffbd6',
+            '#ffd75a',
+            '#f29a1f',
+            '#ffd75a',
+          );
+          g.fillText(t, w / 2, h / 2);
+        });
+      c.w = w;
+      c.h = h;
+      return c;
+    });
+  const goldFit = (t, z) => {
+    for (; ; z -= 2) {
+      x.font = `400 ${z}px "Titan One","Libre Franklin",sans-serif`;
+      if (z < 16 || x.measureText(t).width + z * 0.5 < W - 20) return gold(t, z);
+    }
+  };
+  function drawBanner(dt) {
+    if (!banner || state === 'pick' || state === 'paused') return;
+    banner.t += dt;
+    const s = banner.t,
+      L = banner.len;
+    if (s > L) {
+      banner = null;
+      return;
+    }
+    const k = ease(s / 0.22) * ease((L - s) / 0.3),
+      y = headH + 104,
+      h = 104 * k;
+    x.fillStyle = 'rgba(10,5,24,.72)';
+    x.fillRect(0, y - h / 2, W, h);
+    x.fillStyle = '#f0b03a';
+    x.fillRect(0, y - h / 2, W, 2.5);
+    x.fillRect(0, y + h / 2 - 2.5, W, 2.5);
+    if (k < 0.35) return;
+    const c = goldFit(banner.big, Math.min(46, W / 9)),
+      z = save.set.calm ? 1 : 1 + Math.max(0, 0.24 - s) * 2.4,
+      m = save.set.calm ? 0 : (s - L / 2) * 7;
+    x.globalAlpha = k;
+    tag(banner.small, W / 2 - m, y - 31, 15, banner.c || '#ffe9a8');
+    x.drawImage(c, W / 2 + m - (c.w * z) / 2, y + 13 - (c.h * z) / 2, c.w * z, c.h * z);
+    x.globalAlpha = 1;
+  }
+  function drawShout(w) {
+    /* the name of a super */
+    const q = w.shout;
+    if (!q || w.mega || banner) return;
+    const s = (w.tick - q.at) / 120;
+    if (s > 1) return;
+    const c = goldFit(q.t, Math.min(34, W / 11)),
+      z = s < 0.12 ? 1.6 - s * 5 : 1,
+      y = VH - 172 - safeB;
+    x.globalAlpha = Math.min(1, (1 - s) * 4);
+    x.drawImage(c, W / 2 - (c.w * z) / 2, y - (c.h * z) / 2, c.w * z, c.h * z);
+    x.globalAlpha = 1;
+  }
+  function gauges(w) {
+    /* a boss's health under the header */
+    x.fillStyle = '#c98d2b';
+    x.fillRect(0, headH - 1, W, 2);
+    const B = w.boss;
+    if (!B || B.dead || w.mega?.k === 'grass') return;
+    const d = BOSSES[B.k],
+      bw = Math.min(W - 40, 340),
+      X = (W - bw) / 2,
+      y = headH + 31,
+      v = Math.max(0, B.hp / B.max);
+    B.shown = B.shown === undefined ? 1 : Math.max(v, B.shown - 0.006);
+    x.fillStyle = '#c98d2b';
+    box(x, X - 3, y - 3, bw + 6, 17, 8);
+    x.fillStyle = '#1a0a22';
+    box(x, X, y, bw, 11, 5);
+    x.fillStyle = '#fff';
+    box(x, X, y, bw * B.shown, 11, 5);
+    x.fillStyle = '#ff2d50';
+    if (v > 0) box(x, X, y, Math.max(8, bw * v), 11, 5);
+    x.fillStyle = 'rgba(255,255,255,.35)';
+    if (v > 0) x.fillRect(X + 4, y + 2, Math.max(0, bw * v - 8), 2.5);
+    tag(d.name, W / 2, y - 9, 14, '#ffe9a8');
   }
 
   function counts(p, few) {
     /* replies, reposts and likes: the same for a post every time */
     const r = rng(p * 97 + 3),
-      n = few ? [r() * 4, r() * 2, r() * 9] : [9 + r() * 90, r() < 0.4 ? 10 + r() * 89 : 1e3 + r() * 8e3, 2e3 + r() * 9e4];
-    return n.map((v) => (v >= 1e6 ? ((v / 1e6) | 0) + 'M' : v >= 1e3 ? ((v / 1e3) | 0) + 'K' : String(v | 0)));
+      n = few
+        ? [r() * 4, r() * 2, r() * 9]
+        : [9 + r() * 90, r() < 0.4 ? 10 + r() * 89 : 1e3 + r() * 8e3, 2e3 + r() * 9e4];
+    return n.map((v) =>
+      v >= 1e6 ? ((v / 1e6) | 0) + 'M' : v >= 1e3 ? ((v / 1e3) | 0) + 'K' : String(v | 0),
+    );
   }
   const trail = (g, ...p) => {
     g.beginPath();
@@ -1819,7 +4488,21 @@
       trail(g, a + 6.4, b + 2.8, a + 6.4, b - 1.8);
     },
     save(g, a, b) {
-      trail(g, a + 0.8, b + 3, a + 0.8, b - 2.8, a + 5.2, b - 2.8, a + 5.2, b + 3, a + 3, b + 1.3, a + 0.8, b + 3);
+      trail(
+        g,
+        a + 0.8,
+        b + 3,
+        a + 0.8,
+        b - 2.8,
+        a + 5.2,
+        b - 2.8,
+        a + 5.2,
+        b + 3,
+        a + 3,
+        b + 1.3,
+        a + 0.8,
+        b + 3,
+      );
     },
     share(g, a, b) {
       trail(g, a + 3, b + 0.9, a + 3, b - 2.9);
@@ -1844,7 +4527,8 @@
     g.lineJoin = 'round';
     trail(g, a - q * 0.4, b + q * 0.05, a - q * 0.1, b + q * 0.36, a + q * 0.42, b - q * 0.3);
   }
-  const fontOf = (px, w, z) => (px ? `600 ${z + 0.6}px "Pixelify Sans",monospace` : `${w} ${z}px "Libre Franklin",sans-serif`);
+  const fontOf = (px, w, z) =>
+    px ? `600 ${z + 0.6}px "Pixelify Sans",monospace` : `${w} ${z}px "Libre Franklin",sans-serif`;
   function say(g, px, t, a, b, z, w, c, { al = 'left', room = 999 } = {}) {
     g.font = fontOf(px, w, z);
     g.fillStyle = c;
@@ -1866,13 +4550,21 @@
       while (at.length > 1 && g.measureText(at + '\u2026' + tail).width > end - a) at = at.slice(0, -1);
       at = at.length > 3 ? at + '\u2026' : '';
     }
-    if (at || g.measureText(tail).width <= end - a) say(g, px, (at + tail).replace(/^ \u00b7 /, '\u00b7 '), a, b, z, 400, GREY);
+    if (at || g.measureText(tail).width <= end - a)
+      say(g, px, (at + tail).replace(/^ \u00b7 /, '\u00b7 '), a, b, z, 400, GREY);
   }
   const INK = '#0f1419',
     GREY = '#536471',
     EDGE = '#cfd9de',
     BLUE = '#1d8fe0';
-  const PARENTS = { name: 'Agent Parents', at: '@they-got-engaged', face: 'robot', few: false, n: 3, c: '#e2508a' };
+  const PARENTS = {
+    name: 'Agent Parents',
+    at: '@they-got-engaged',
+    face: 'robot',
+    few: false,
+    n: 3,
+    c: '#e2508a',
+  };
   const by = (name) => POSTS.find((q) => q[0].name === name)[0];
   const cardKey = (q) => {
     const o = !!q.open,
@@ -1964,7 +4656,9 @@
         g.fillStyle = EDGE;
         g.fillRect(15.2, 29, 1.8, h);
       }
-      stepRows(q.text, q.n).forEach((t, i) => T(t, 31, 25.5 + i * STEPL, a ? TYPE + 0.4 : TYPE, a ? 800 : 400, INK, { room: w - 33 }));
+      stepRows(q.text, q.n).forEach((t, i) =>
+        T(t, 31, 25.5 + i * STEPL, a ? TYPE + 0.4 : TYPE, a ? 800 : 400, INK, { room: w - 33 }),
+      );
     } else if (kind === 'article') {
       g.save();
       g.beginPath();
@@ -2001,7 +4695,10 @@
       box(g, w - 64, 56, 57, 19, px ? 0 : 9.5);
       T(m[3], w - 35.5, 66, 8.4, 800, '#fff', { al: 'center', room: 52 });
     } else if (kind === 'more') {
-      if (q.open) folded(q.text, TYPE, w - 18).forEach((t, i) => T(t, 9, 13.5 + i * LEAD, TYPE, 600, INK, { room: w - 14 }));
+      if (q.open)
+        folded(q.text, TYPE, w - 18).forEach((t, i) =>
+          T(t, 9, 13.5 + i * LEAD, TYPE, 600, INK, { room: w - 14 }),
+        );
       else {
         g.fillStyle = BLUE;
         g.fillRect(0, 0, w, h);
@@ -2009,7 +4706,8 @@
         g.strokeStyle = '#fff';
         g.lineWidth = 2;
         g.lineCap = g.lineJoin = 'round';
-        for (const a of [14, w - 14]) for (const b of [8.5, 13.5]) trail(g, a - 4, b + 3, a, b - 1, a + 4, b + 3);
+        for (const a of [14, w - 14])
+          for (const b of [8.5, 13.5]) trail(g, a - 4, b + 3, a, b - 1, a + 4, b + 3);
       }
     } else if (kind === 'quoted') {
       g.fillStyle = '#e8f4fd';
@@ -2285,10 +4983,16 @@
             });
         } else {
           const N = 10,
-            y = (i) => (k === 'up' ? (i / N) ** 2.6 : k === 'down' ? 1 - (i / N) ** 0.5 * 0.93 : 0.12 + (i > N - 2 ? 0.07 : 0)),
+            y = (i) =>
+              k === 'up'
+                ? (i / N) ** 2.6
+                : k === 'down'
+                  ? 1 - (i / N) ** 0.5 * 0.93
+                  : 0.12 + (i > N - 2 ? 0.07 : 0),
             col = k === 'down' ? '#ff5a70' : '#3ee08f',
             pt = [];
-          for (let i = 0; i <= N; i++) pt.push(a + 16 + (i * (w - 36)) / N, B - y(i) * (H - 4) - r() * (k === 'flat' ? 1 : 4));
+          for (let i = 0; i <= N; i++)
+            pt.push(a + 16 + (i * (w - 36)) / N, B - y(i) * (H - 4) - r() * (k === 'flat' ? 1 : 4));
           g.fillStyle = k === 'down' ? 'rgba(255,90,112,.2)' : 'rgba(62,224,143,.2)';
           g.beginPath();
           g.moveTo(pt[0], B + 12);
@@ -2402,7 +5106,9 @@
         ring();
         avatar(g, a + 17, b + 14, 7.6, m.by);
         byline(g, px, m.by, ' \u00b7 1d', a + 29, b + 14.5, a + w - 8, 10);
-        folded(q[1], 10.9, IN - 20).forEach((t, i) => T(t, a + pad, b + 31 + i * 13.6, 10.9, 400, INK, { room: IN - 14 }));
+        folded(q[1], 10.9, IN - 20).forEach((t, i) =>
+          T(t, a + pad, b + 31 + i * 13.6, 10.9, 400, INK, { room: IN - 14 }),
+        );
       },
     })[m.kind]();
   }
@@ -2508,7 +5214,14 @@
       "Let's connect. Physically.",
       'Zerg it. Zerg them. Zerg.',
     ],
-    CLOSE = ['Snack time.', 'Let me cook you.', 'Hello, content.', 'Smile for the algorithm.', 'Scroll. Down.', 'Almost viral...'],
+    CLOSE = [
+      'Snack time.',
+      'Let me cook you.',
+      'Hello, content.',
+      'Smile for the algorithm.',
+      'Scroll. Down.',
+      'Almost viral...',
+    ],
     GULP = [
       'Delicious. 4 out of 5 stars.',
       'Mmm. Organic reach.',
@@ -2517,9 +5230,29 @@
       'Crunchy. Was that a founder?',
       'Thank you for your engagement.',
     ];
-  let lord = { near: 0, bite: 0, say: '', at: -9, next: 5, n: (Math.random() * 16) | 0, blink: 0, beat: 0, ate: false };
+  let lord = {
+    near: 0,
+    bite: 0,
+    say: '',
+    at: -9,
+    next: 5,
+    n: (Math.random() * 16) | 0,
+    blink: 0,
+    beat: 0,
+    ate: false,
+  };
   const freshLord = () => {
-    lord = { near: 0, bite: 0, say: '', at: -9, next: clock + 4, n: lord.n + 1, blink: clock + 2, beat: 0, ate: false };
+    lord = {
+      near: 0,
+      bite: 0,
+      say: '',
+      at: -9,
+      next: clock + 4,
+      n: lord.n + 1,
+      blink: clock + 2,
+      beat: 0,
+      ate: false,
+    };
   };
   const EYES = [
     [0, 106, 30, 13],
@@ -2679,7 +5412,9 @@
     const calm = save.set.calm,
       c = W / 2,
       far = b.y - w.line;
-    lord.near += ((b.alive && state !== 'ready' ? Math.max(0, Math.min(1, 1 - (far - 12) / 150)) : 0) - lord.near) * Math.min(1, dt * 9);
+    lord.near +=
+      ((b.alive && state !== 'ready' ? Math.max(0, Math.min(1, 1 - (far - 12) / 150)) : 0) - lord.near) *
+      Math.min(1, dt * 9);
     if (!b.alive) lord.bite += dt;
     const { L, open } = lordPose(w, b),
       n = lord.near,
@@ -2687,7 +5422,10 @@
     if (n > 0.05) {
       const f = x.createLinearGradient(0, L - 90, 0, L);
       f.addColorStop(0, 'rgba(255,40,70,0)');
-      f.addColorStop(1, `rgba(255,40,70,${(n * (calm ? 0.55 : 0.5 + 0.2 * Math.sin(clock * 13))).toFixed(3)})`);
+      f.addColorStop(
+        1,
+        `rgba(255,40,70,${(n * (calm ? 0.55 : 0.5 + 0.2 * Math.sin(clock * 13))).toFixed(3)})`,
+      );
       x.fillStyle = f;
       x.fillRect(0, L - 90, W, 90);
     }
@@ -2811,21 +5549,6 @@
       shake = 0.8;
       play('gulp');
     }
-    const age = clock - lord.at;
-    if (b.alive && lord.say && age < 2.8) {
-      const k = Math.min(1, age * 7, (2.8 - age) * 7);
-      x.font = fontOf(px, 800, 12.5);
-      const q = x.measureText(lord.say).width + 24;
-      x.save();
-      x.translate(c, L + 39);
-      x.scale(k, k);
-      x.fillStyle = '#b6ff3c';
-      box(x, -q / 2 - 2, -15, q + 4, 30, px ? 0 : 15);
-      x.fillStyle = '#1d0a45';
-      box(x, -q / 2, -13, q, 26, px ? 0 : 13);
-      say(x, px, lord.say, 0, 0.5, 12.5, 800, '#d9ff94', { al: 'center' });
-      x.restore();
-    }
   }
   function lordHands(w, b) {
     /* at rest under his edge; in a catch, holding the player from below */
@@ -2861,13 +5584,16 @@
     }
   }
   const put = (c, a, b, w, h) =>
-    retro() ? x.drawImage(c, Math.round(a), Math.round(b)) : x.drawImage(c, Math.round(a * S) / S, Math.round(b * S) / S, w, h);
+    retro()
+      ? x.drawImage(c, Math.round(a), Math.round(b))
+      : x.drawImage(c, Math.round(a * S) / S, Math.round(b * S) / S, w, h);
   const HUE = {
     like: '#f4245e',
     repost: '#00a86b',
     quote: '#1d8fe0',
     reply: '#1d8fe0',
     bookmark: '#e0921a',
+    bolt: '#7a2ff0',
     follow: '#14171c',
     mute: '#7a5cf0',
     block: '#2f6fce',
@@ -2901,6 +5627,9 @@
       },
       reply() {
         mark('reply', 2.5, -8.6, 0);
+      },
+      bolt() {
+        poly(g, '#ffe27a', 3, -12, -8, 2, -1, 2, -3, 12, 8, -3, 1, -3);
       },
       bookmark() {
         g.beginPath();
@@ -3008,7 +5737,10 @@
     /* the posts on the screen, then everything between them */
     const at = (y) => VH - (y - cam);
     for (const q of w.posts) {
-      const y = at(q.top) + q.fall * q.fall * 0.02 + (q.hit && w.tick - q.hit < 14 ? 3 * Math.sin(((w.tick - q.hit) / 14) * Math.PI) : 0);
+      const y =
+        at(q.top) +
+        q.fall * q.fall * 0.02 +
+        (q.hit && w.tick - q.hit < 14 ? 3 * Math.sin(((w.tick - q.hit) / 14) * Math.PI) : 0);
       if (y > VH + 30 || y + q.h < -10) continue;
       if (q.gone && q.fall > 170) continue;
       const c = card(q);
@@ -3047,7 +5779,10 @@
       if (q.kind === 'fake' && w.on?.note) {
         x.fillStyle = '#ffd34d';
         x.fillRect(q.x, y + q.h - 19, q.w, 19);
-        say(x, retro(), 'Community Note: this is fake', q.x + q.w / 2, y + q.h - 9, 9.6, 800, INK, { al: 'center', room: q.w - 8 });
+        say(x, retro(), 'Community Note: this is fake', q.x + q.w / 2, y + q.h - 9, 9.6, 800, INK, {
+          al: 'center',
+          room: q.w - 8,
+        });
         x.strokeStyle = '#ffd34d';
         x.lineWidth = 3;
         x.strokeRect(q.x + 1.5, y + 1.5, q.w - 3, q.h - 3);
@@ -3058,7 +5793,11 @@
       const y = at(g.y);
       if (y < -30 || y > VH + 30) continue;
       const b = save.set.calm ? 0 : Math.sin(clock * 4 + g.x) * 2.5;
-      g.kind in MEGAS ? megaGift(g.kind, g.x, y + b) : g.kind === 'coin' ? spin(g.x, y, clock) : gift(g.kind, g.x, y + b);
+      g.kind in MEGAS
+        ? megaGift(g.kind, g.x, y + b)
+        : g.kind === 'coin'
+          ? spin(g.x, y, clock)
+          : gift(g.kind, g.x, y + b);
     }
     for (const f of w.foes) {
       const y = at(f.y);
@@ -3072,7 +5811,13 @@
       dot(x, 0, 0, 17);
       px1()
         ? avatar(x, 0, 0, 14.5, who)
-        : x.drawImage((art['f' + who.n] ??= sheet(32, 32, (g) => avatar(g, 16, 16, 14.5, who))), -16, -16, 32, 32);
+        : x.drawImage(
+            (art['f' + who.n] ??= sheet(32, 32, (g) => avatar(g, 16, 16, 14.5, who))),
+            -16,
+            -16,
+            32,
+            32,
+          );
       x.strokeStyle = '#14172b';
       x.lineWidth = 2.4;
       x.lineCap = 'round';
@@ -3119,7 +5864,11 @@
       return;
     }
     const f = Math.floor((((t * 3) / Math.PI) % 1) * 6);
-    x.drawImage((art['c' + f] ??= sheet(24, 24, (g) => coin(g, 12, 12, ((f / 6) * Math.PI) / 3))), Math.round(a) - 12, Math.round(b) - 12);
+    x.drawImage(
+      (art['c' + f] ??= sheet(24, 24, (g) => coin(g, 12, 12, ((f / 6) * Math.PI) / 3))),
+      Math.round(a) - 12,
+      Math.round(b) - 12,
+    );
   }
   const face1 = () => (art.coin ??= sheet(26, 26, (g) => coin(g, 13, 13, 0))); /* a coin from the front */
   function coin(g, a, b, t) {
@@ -3413,7 +6162,24 @@
     },
   };
   const crownOf = (g, k = 1, gem = '#ff3b6b') => {
-    poly(g, '#ffc628', -9 * k, -17, -11 * k, -28, -5 * k, -22.6, 1, -31, 7 * k, -22.6, 13 * k, -28, 11 * k, -17);
+    poly(
+      g,
+      '#ffc628',
+      -9 * k,
+      -17,
+      -11 * k,
+      -28,
+      -5 * k,
+      -22.6,
+      1,
+      -31,
+      7 * k,
+      -22.6,
+      13 * k,
+      -28,
+      11 * k,
+      -17,
+    );
     g.fillStyle = '#d9931a';
     g.fillRect(-9 * k, -19, 20 * k, 2.8);
     for (const [a, b] of [
@@ -3929,7 +6695,24 @@
       blob(g, '#7f8aa8', (g) => {
         g.roundRect(-13, -27, 27, 5.4, 2.7);
       });
-      poly(g, s > 0.2 ? '#fff6b0' : '#ffd34d', -6, -22, -11, -14.6, -7.6, -15, -10, -9, -3, -17, -6.4, -16.6, -3.4, -22);
+      poly(
+        g,
+        s > 0.2 ? '#fff6b0' : '#ffd34d',
+        -6,
+        -22,
+        -11,
+        -14.6,
+        -7.6,
+        -15,
+        -10,
+        -9,
+        -3,
+        -17,
+        -6.4,
+        -16.6,
+        -3.4,
+        -22,
+      );
       limb(g, '#23273a', 3.8, 5.6, 2, 12, 2 + s * 0.6);
       limb(g, '#8a5a34', 1.8, 14, 9 + s * 0.6, 14, -8 + s * 0.6);
       blob(g, '#f3e3bf', (g) => {
@@ -3994,7 +6777,8 @@
         g.moveTo(-12, 8);
         g.bezierCurveTo(-13, -32, 14, -32, 14, -6);
         g.lineTo(13, 9);
-        for (let i = 0; i < 4; i++) g.quadraticCurveTo(13 - i * 6.6 - 1.6, 15 + (i % 2 ? s : -s) * 1.4, 13 - (i + 1) * 6.6, 9);
+        for (let i = 0; i < 4; i++)
+          g.quadraticCurveTo(13 - i * 6.6 - 1.6, 15 + (i % 2 ? s : -s) * 1.4, 13 - (i + 1) * 6.6, 9);
       });
       blob(g, 'rgba(120,130,200,.2)', (g) => {
         g.moveTo(-12, 8);
@@ -4224,7 +7008,8 @@
       }
       for (const a of [1.4, 4, 6.6]) limb(g, '#5b6485', 1, a, -1.6, a, 1.4);
       limb(g, '#17122e', 4, 8, 0, 14, -1 + s);
-      for (const a of [-0.8, 0, 0.8]) limb(g, '#e4eaf6', 1.6, 14.4, -1 + s, 18.4 + Math.cos(a), -2 + s + a * 4.4);
+      for (const a of [-0.8, 0, 0.8])
+        limb(g, '#e4eaf6', 1.6, 14.4, -1 + s, 18.4 + Math.cos(a), -2 + s + a * 4.4);
       g.restore();
     },
   };
@@ -4250,7 +7035,12 @@
     g.restore();
   }
   /* Words are kept as pictures. A line with a number in it changes all the time, so that one is spelled out from pictures of its letters. */
-  const LOUD = (z) => ({ f: `400 ${z}px "Titan One","Libre Franklin",sans-serif`, ink: '#1d2b4f', edge: z * 0.2, drop: z * 0.06 }),
+  const LOUD = (z) => ({
+      f: `400 ${z}px "Titan One","Libre Franklin",sans-serif`,
+      ink: '#1d2b4f',
+      edge: z * 0.2,
+      drop: z * 0.06,
+    }),
     SOFT = (z) => ({ f: fontOf(false, 800, z), ink: '#14172b', edge: z * 0.36, drop: 0 });
   function inked(t, k, z, fill, part) {
     /* part: 1 the outline, 2 the letters, 3 both */
@@ -4349,9 +7139,24 @@
     menuDist = 0,
     menuWorld = null,
     headH = 50;
-  const mine = () => BIRDS.find((b) => b.id === save.bird) || BIRDS[0];
+  let actor = null;
+  const mine = () => actor || BIRDS.find((b) => b.id === save.bird) || BIRDS[0];
   const show = (...ids) => {
-    for (const i of ['menu', 'hud', 'paused', 'over', 'birds', 'settings', 'hint', 'board', 'look']) $(i).hidden = !ids.includes(i);
+    for (const i of [
+      'menu',
+      'hud',
+      'paused',
+      'over',
+      'birds',
+      'settings',
+      'hint',
+      'board',
+      'look',
+      'quests',
+      'choose',
+      'ach',
+    ])
+      $(i).hidden = !ids.includes(i);
   };
   const hash = (s) => {
     let h = 2166136261;
@@ -4365,7 +7170,7 @@
     widen();
     resize();
     const day = dayKey(),
-      seed = mode === 'daily' ? hash('slop hop ' + day) : (Math.random() * 4294967296) >>> 0;
+      seed = mode === 'daily' ? hash('slopper rise ' + day) : (Math.random() * 4294967296) >>> 0;
     world = mkWorld(mode, seed);
     world.day = day;
     world.hand = byHand();
@@ -4373,12 +7178,30 @@
     if (mode === 'daily' && save.daily.day === day && save.daily.best > 0 && save.daily.v === VER()) {
       const g = (world.ghost = mkWorld(mode, seed));
       g.hand = world.hand;
+      g.hero = save.daily.hero || 'crab';
+      g.diff = save.daily.diff || 0;
       g.replay = save.daily.flaps;
       g.at = 0;
       while (g.top < 1400) addRow(g);
     }
     scene = mode === 'daily' ? [0, 1, 3][seed % 3] : Math.random() < 0.65 ? 0 : 1;
     state = 'ready';
+    banner = {
+      small: 'Act I' + (twist(world) < 0 ? '' : ', ' + TWISTS[twist(world)][0]),
+      big: ACTNAMES[0],
+      t: 0,
+      len: 2.1,
+    };
+    shownN = 0;
+    freeze = slow = squash = 0;
+    hl = [];
+    tale = {};
+    toasts = [];
+    fresh = [];
+    reel = slot = null;
+    if (film) film.stop = true;
+    film = null;
+    plan();
     freshLord();
     acc = 0;
     feathers = [];
@@ -4389,9 +7212,10 @@
       ? 'The faint one is your best run today'
       : world.hand
         ? 'Arrows to run, Space to jump. Stay above him!'
-        : 'Hold left or right. Stay above him!';
-    show('hud', 'hint');
+        : 'Hold left or right to climb. Stay above him!';
+    show('hud', ...(world.hand || world.ghost ? ['hint'] : []));
     document.activeElement?.blur();
+    safeB = (Math.max(0, parseFloat(getComputedStyle($('hud')).paddingBottom) - 14) / innerHeight) * VH || 0;
     headH = Math.round((($('pauseBtn').getBoundingClientRect().bottom + 7) / innerHeight) * VH);
   }
   /* Thumbs and keys: hold a side of the screen, or slide a thumb either way. The newest touch counts. */
@@ -4423,7 +7247,7 @@
   function resume() {
     if (world.tick === 0) {
       state = 'ready';
-      show('hud', 'hint');
+      show('hud', ...(world.hand || world.ghost ? ['hint'] : []));
     } else {
       state = 'count';
       count = 3;
@@ -4431,6 +7255,8 @@
     }
   }
   function home() {
+    if (world && world.tick) commit(world);
+    slot = reel = null;
     state = 'menu';
     world = null;
     show('menu');
@@ -4457,7 +7283,7 @@
       if (n > old) {
         title = 'New best!';
         save.best[mode] = Math.max(n, save.best[mode] || 0);
-        if (day) save.daily = { day: w.day, best: n, flaps: b.flaps, v: VER() };
+        if (day) save.daily = { day: w.day, best: n, flaps: b.flaps, v: VER(), hero: w.hero, diff: w.diff };
       }
       let place = 0;
       if (runs && n > 0) {
@@ -4467,30 +7293,70 @@
         place = runs.indexOf(run) + 1;
         runs.splice(20);
       }
+      save.act = Math.max(save.act, Math.min(4, w.act));
+      const extra = progress(w, n);
+      gain += extra.coins;
       save.earned += gain;
+      commit(w);
       const got = BIRDS.filter(
-        (k) => k.goal && !save.owned.includes(k.id) && Math.max(save.best.daily || 0, save.best.classic || 0) >= k.goal,
+        (k) =>
+          k.goal &&
+          !save.owned.includes(k.id) &&
+          Math.max(save.best.daily || 0, save.best.classic || 0) >= k.goal,
       );
       for (const k of got) save.owned.push(k.id);
       right = Math.max(old, n);
       note = [
+        ...got.map((k) => k.name + ' unlocked'),
         place > 1 && place <= 20 && `Your ${ordinal(place)} best run today`,
         m && m[1] + ' medal',
-        gain && `+${gain} coin${gain > 1 ? 's' : ''}`,
-        ...got.map((k) => k.name + ' unlocked'),
+        ...extra.notes,
       ]
         .filter(Boolean)
+        .slice(0, 3)
+        .concat(gain ? `+${gain} coin${gain > 1 ? 's' : ''}` : [])
         .join(', ');
       if (!note) note = n < 500 ? `${500 - n} more points for a bronze medal` : '';
 
-      result = { n, day, top: title === 'New best!', posts: b.high, combo: w.best, ghosted: w.ghosted, from: 'oCard' };
+      result = {
+        n,
+        day,
+        top: title === 'New best!',
+        posts: b.high,
+        combo: w.best,
+        bosses: w.bosses,
+        diff: w.diff,
+        ghosted: w.bosses ? 0 : w.ghosted,
+        from: 'oCard',
+      };
       store();
     }
     $('oTitle').textContent = title;
     $('oWho').textContent = `The Slop Overlord got you: "${GULP[lord.n % GULP.length]}"`;
     $('oNote').textContent = (n < right ? `${l2} ${right}. ` : '') + note;
+    {
+      const l = fresh.slice().sort((p, q) => q.pts - p.pts),
+        a = l[0],
+        e = $('oAch');
+      e.hidden = !a;
+      if (a) {
+        const c = document.createElement('canvas'),
+          t = document.createElement('span'),
+          b = document.createElement('b'),
+          i = document.createElement('i');
+        c.width = c.height = 84;
+        shieldOn(c.getContext('2d'), 42, 41, 34, a.pts);
+        b.textContent = a.name;
+        t.append(b, l.length > 1 ? `and ${l.length - 1} more unlocked` : 'Achievement unlocked');
+        i.innerHTML = $('oSave').innerHTML;
+        e.replaceChildren(c, t, i);
+        e.setAttribute('aria-label', `Save the card for ${a.name}`);
+        e.onclick = () => saveAch(a, e);
+      }
+    }
     paint();
     show('over');
+    openSlot();
     showCard();
   }
   function showPost(c, q) {
@@ -4508,7 +7374,12 @@
     c.style.maxWidth = q.w * 1.5 + 'px';
     c.setAttribute('aria-label', q.kind === 'story' ? STORY[q.n] : q.text || POSTS[q.p][1]);
   }
-  const bestOf = (k) => (k === 'classic' ? save.best.classic || 0 : k === 'daily' && save.daily.day === dayKey() ? save.daily.best : 0);
+  const bestOf = (k) =>
+    k === 'classic'
+      ? save.best.classic || 0
+      : k === 'daily' && save.daily.day === dayKey()
+        ? save.daily.best
+        : 0;
   function badge(g, k) {
     /* a 46-unit picture of each game */
     const f = (c, a, b, w, h) => {
@@ -4554,30 +7425,29 @@
   }
   function paint() {
     for (const e of document.querySelectorAll('[data-purse]')) e.textContent = purse();
-    const cards = ['classic', 'daily'].map((k) => [k, MODES[k].name, MODES[k].say]);
     for (const e of document.querySelectorAll('[data-face]')) {
       const g = e.getContext('2d');
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, 132, 132);
+      g.fillStyle = '#3a2a80';
+      dot(g, 66, 66, 62);
+      g.save();
+      g.beginPath();
+      g.arc(66, 66, 62, 0, TAU);
+      g.clip();
       g.scale(2.7, 2.7);
       bird(g, mine(), 23.5, 33, 0, 0.05);
+      g.restore();
+      ringOn(g, 66, 66, 65);
     }
     for (const e of document.querySelectorAll('[data-nick]')) e.textContent = save.nick;
     for (const e of document.querySelectorAll('[data-sub]')) e.textContent = `${MODES[mode].name}, just now`;
-    $('modes').innerHTML = cards
-      .map(
-        ([k, t, say]) =>
-          `<button id="m-${k}" data-m="${k}"><canvas width="138" height="138"></canvas><span><b>${t}</b><em>${k === 'daily' ? 'today' : 'just now'}</em><small>${say}</small>${bestOf(k) ? `<u>&#9829; Best ${bestOf(k)}</u>` : ''}</span><i>Play</i></button>`,
-      )
-      .join('');
-    for (const [k] of cards) {
-      const g = $('m-' + k).firstElementChild.getContext('2d');
-      g.scale(3, 3);
-      badge(g, k);
-    }
+    $('modes').innerHTML =
+      `<button id="m-classic" data-m="classic" class="big"><b>Play</b><small>${[save.set.diff ? DIFFS[save.set.diff].name : '', bestOf('classic') ? 'Best ' + bestOf('classic').toLocaleString('en') : 'A new climb every time'].filter(Boolean).join(' \u00b7 ')}</small></button><button id="m-daily" data-m="daily"><b>Daily climb</b><small>${bestOf('daily') ? 'Best ' + bestOf('daily').toLocaleString('en') : 'New every day'}</small></button>`;
+    paintRank();
     $('flock').innerHTML = BIRDS.map((b, i) => {
       const own = save.owned.includes(b.id);
-      return `<button id="b-${b.id}" data-b="${b.id}" aria-pressed="${b.id === save.bird}"><canvas width="288" height="198"></canvas>${b.name}<small>${b.id === save.bird ? 'Posting' : own ? 'Choose' : b.goal ? `Score ${b.goal}` : `${b.cost} coins`}</small></button>`;
+      return `<button id="b-${b.id}" data-b="${b.id}" aria-pressed="${b.id === looking()}"><canvas width="288" height="198"></canvas>${b.name}<small>${b.id === save.bird ? 'Playing' : own ? HERO[b.id].role : b.goal ? `Score ${b.goal}` : `${b.cost} coins`}</small></button>`;
     }).join('');
     BIRDS.forEach((b, i) => {
       const g = $('flock').children[i].firstElementChild.getContext('2d');
@@ -4585,17 +7455,717 @@
       if (!save.owned.includes(b.id)) g.globalAlpha = 0.55;
       bird(g, b, 34, 33.5, 0, 0.05);
     });
-    {
-      const g = $('mePic').getContext('2d');
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(0, 0, 300, 300);
-      g.scale(6, 6);
-      bird(g, BIRDS[0], 24.5, 33.5, 0, 0.05);
-    }
+    paintHero();
+    $('diffs').innerHTML = DIFFS.map(
+      (d, i) =>
+        `<button id="d-${i}" data-d="${i}" class="d${i}" aria-pressed="${i === save.set.diff}"><canvas width="96" height="96"></canvas>${d.name}</button>`,
+    ).join('');
+    DIFFS.forEach((d, i) => crest($('d-' + i).firstElementChild.getContext('2d'), i));
+    $('diffSay').textContent = DIFFS[save.set.diff].say;
     for (const k in save.set) {
       const e = $('s-' + k);
       if (e) e.checked = save.set[k];
     }
+  }
+
+  /* ---------- Play of the Game. The run is saved as a list of presses, so its best seconds can be played again, on the end
+   screen or into a video, frame by frame, without having filmed anything during the run. ---------- */
+  let hl = [],
+    mute = false,
+    filming = null,
+    nowAt = null; /* hl: moments worth showing: [when, how good, what it was] */
+  const now = () => nowAt ?? ac.currentTime;
+  function moment(e, w) {
+    const B = w.boss,
+      n = w.combo,
+      s = {
+        bossdown: [120 + (B?.n || 0) * 25, 'Beat ' + (B ? BOSSES[B.k].name : '')],
+        ult: [34, HERO[w.hero].ult],
+        mega: [30, w.mega ? MEGAS[w.mega.k].name : ''],
+        bosshit: [9, 'Boss fight'],
+        second: [45, 'Back from the dead'],
+        net: [30, 'Saved by the net'],
+        rewind: [40, 'Back from the dead'],
+        thread: [16, 'Read a whole thread'],
+        stomp: [12, 'Ratioed'],
+        link: [Math.min(20, n) * 0.8, `Combo x${n}`],
+        combo: [24, `Combo x${w.best}`],
+        quote: [14, 'Quoted'],
+        near: [0, ''],
+      }[e];
+    if (s && s[0]) hl.push([w.tick, ...s]);
+  }
+  function bestMoment(w) {
+    let top = null;
+    for (const [t] of hl) {
+      let sum = 0,
+        peak = null;
+      for (const q of hl)
+        if (q[0] > t - 560 && q[0] <= t + 40) {
+          sum += q[1];
+          if (!peak || q[1] > peak[1]) peak = q;
+        }
+      if (!top || sum > top.sum) top = { sum, peak, t };
+    }
+    if (!top || w.tick < 900 || top.sum < 40) return null;
+    const to = Math.min(w.tick - 1, Math.max(top.peak[0] + 150, top.t + 70)),
+      from = Math.max(0, to - 760);
+    return {
+      seed: w.seed,
+      mode: w.mode,
+      hero: w.hero,
+      hand: w.hand,
+      diff: w.diff,
+      flaps: w.birds[0].flaps.slice(),
+      from,
+      to,
+      peak: top.peak[0],
+      what: top.peak[2],
+      n: w.birds[0].score,
+      act: w.act,
+      name: save.nick,
+      title: save.wear.title,
+      frame: save.wear.frame,
+    };
+  }
+  /* All that a drawing depends on, so that a second game can be drawn without touching the first. */
+  const grab = () => ({
+      S,
+      VW,
+      VH,
+      OX,
+      DY,
+      art,
+      x,
+      drawn,
+      state,
+      world,
+      acc,
+      clock,
+      shake,
+      flash,
+      feathers,
+      headH,
+      lord,
+      banner,
+      dmBox,
+      lastDm,
+      flown,
+      squash,
+      punch,
+      shownN,
+      freeze,
+      slow,
+      view,
+      toasts,
+      actor,
+      chores,
+      mute,
+      reeling,
+      filming,
+      nowAt,
+      ac,
+      sfx,
+      band,
+      hall,
+      hiss,
+      beatAt,
+      beatN,
+      heat,
+    }),
+    put9 = (e) => {
+      ({
+        S,
+        VW,
+        VH,
+        OX,
+        DY,
+        art,
+        x,
+        drawn,
+        state,
+        world,
+        acc,
+        clock,
+        shake,
+        flash,
+        feathers,
+        headH,
+        lord,
+        banner,
+        dmBox,
+        lastDm,
+        flown,
+        squash,
+        punch,
+        shownN,
+        freeze,
+        slow,
+        view,
+        toasts,
+        actor,
+        chores,
+        mute,
+        reeling,
+        filming,
+        nowAt,
+        ac,
+        sfx,
+        band,
+        hall,
+        hiss,
+        beatAt,
+        beatN,
+        heat,
+      } = e);
+    };
+  function onStage(E, f) {
+    const keep = grab();
+    put9(E.env);
+    try {
+      return f();
+    } finally {
+      E.env = grab();
+      put9(keep);
+    }
+  }
+  function studio(R, canvas, wide, high, o = {}) {
+    /* a second stage: wide and high in the units of the game */
+    const g = canvas.getContext('2d', { alpha: false });
+    return {
+      R,
+      wide,
+      high,
+      t: 0,
+      env: {
+        ...grab(),
+        S: canvas.width / wide,
+        VW: wide,
+        VH: high,
+        OX: (wide - W) / 2,
+        DY: 0,
+        art: {},
+        x: g,
+        drawn: new Map(),
+        state: 'reel',
+        world: null,
+        acc: 0,
+        clock: 0,
+        shake: 0,
+        flash: 0,
+        feathers: [],
+        headH: 52,
+        lord: { near: 0, bite: 0, say: '', at: -9, next: 1e9, n: 0, blink: 2, beat: 0, ate: false },
+        banner: null,
+        dmBox: null,
+        lastDm: null,
+        flown: null,
+        squash: 0,
+        punch: 0,
+        shownN: 0,
+        freeze: 0,
+        slow: 0,
+        view: { y: 0, of: null },
+        toasts: [],
+        actor: BIRDS.find((b) => b.id === R.hero),
+        chores: [],
+        mute: true,
+        reeling: true,
+        filming: null,
+        nowAt: null,
+        ...o,
+      },
+    };
+  }
+  function reload(E) {
+    const R = E.R,
+      w = mkWorld(R.mode, R.seed);
+    w.hero = R.hero;
+    w.hand = R.hand;
+    w.diff = R.diff;
+    w.at = 0;
+    while (w.top < 1400) addRow(w);
+    E.next = w;
+  }
+  function seek(E, ms) {
+    /* runs the game up to the good part, a little at a time */
+    const w = E.next,
+      end = performance.now() + ms;
+    while (w.tick < E.R.from) {
+      for (let i = 0; i < 40 && w.tick < E.R.from; i++) {
+        replay(w, E.R.flaps);
+        step(w);
+        w.ev.length = 0;
+        w.pops.length = 0;
+      }
+      if (performance.now() > end) return false;
+    }
+    return true;
+  }
+  function roll(E, dt) {
+    /* inside: the next moment of the clip, slower around its best part. true when it is over */
+    const w = world,
+      R = E.R,
+      d = (w.tick - R.peak) / 120;
+    clock += dt;
+    shake = Math.max(0, shake - dt * 3);
+    flash = Math.max(0, flash - dt);
+    squash = Math.max(0, squash - dt * 3.4);
+    if (freeze > 0) freeze -= dt;
+    else {
+      slow = 0;
+      acc += dt * (d > -0.35 && d < 0.3 ? 0.42 : 1);
+      while (acc >= DT && w.tick < R.to) {
+        acc -= DT;
+        keep(w);
+        replay(w, R.flaps);
+        step(w);
+      }
+    }
+    happen();
+    return w.tick >= R.to;
+  }
+  const plateFont = (g, z) => (g.font = `400 ${z}px "Titan One","Libre Franklin",sans-serif`);
+  const fitText = (g, t, z, room) => {
+    do plateFont(g, z);
+    while (g.measureText(t).width > room && --z > 9);
+    return z;
+  };
+  function golden(g, t, X, Y, z, room = 1e3, al = 'center') {
+    z = fitText(g, t, z, room);
+    g.textAlign = al;
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.strokeStyle = '#2a1030';
+    g.lineWidth = z * 0.24;
+    g.strokeText(t, X, Y + z * 0.07);
+    g.strokeText(t, X, Y);
+    const f = g.createLinearGradient(0, Y - z * 0.45, 0, Y + z * 0.45);
+    f.addColorStop(0, '#fffbd6');
+    f.addColorStop(0.45, '#ffd75a');
+    f.addColorStop(0.62, '#f29a1f');
+    f.addColorStop(1, '#ffd75a');
+    g.fillStyle = f;
+    g.fillText(t, X, Y);
+  }
+  const plain = (g, t, X, Y, z, c, room = 1e3, al = 'center', w = 700) => {
+    do g.font = `${w} ${z}px "Libre Franklin",sans-serif`;
+    while (g.measureText(t).width > room && --z > 8);
+    g.textAlign = al;
+    g.textBaseline = 'middle';
+    g.fillStyle = c;
+    g.fillText(t, X, Y);
+  };
+  function curtain(g, w, h, t) {
+    const f = g.createLinearGradient(0, 0, w, h);
+    f.addColorStop(0, '#5a2bc4');
+    f.addColorStop(1, '#1a0d42');
+    g.fillStyle = f;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,226,140,.09)';
+    for (let i = 0; i < 14; i++) {
+      const u = (i * TAU) / 14 + t * 0.25;
+      g.beginPath();
+      g.moveTo(w / 2, h * 0.55);
+      g.lineTo(w / 2 + Math.cos(u) * w * 2, h * 0.55 + Math.sin(u) * w * 2);
+      g.lineTo(w / 2 + Math.cos(u + 0.22) * w * 2, h * 0.55 + Math.sin(u + 0.22) * w * 2);
+      g.fill();
+    }
+  }
+  const whoLine = (R) =>
+    [R.title, mine().name === 'You' ? '' : 'playing ' + mine().name].filter(Boolean).join(', ');
+  const SITE = () => {
+    try {
+      const h = new URL(LINK).hostname;
+      return h === 'claude.ai' ? '' : h;
+    } catch {
+      return '';
+    }
+  };
+  function intro(R, w, h, t) {
+    /* who did it */
+    const g = x,
+      tall = h > w,
+      k = ease(t / 0.35),
+      u = tall ? w / 360 : (h / 360) * 1.05;
+    curtain(g, w, h, t);
+    g.save();
+    if (tall) {
+      g.save();
+      g.translate(w / 2 + (1 - k) * w, h * 0.6);
+      g.scale(6.4 * u, 6.4 * u);
+      bird(g, mine(), -4, 8, -0.04, t * 0.4);
+      g.restore();
+      golden(g, 'Play of the Game', w / 2, h * 0.16, 40 * u, w * 0.92);
+      plain(g, R.what, w / 2, h * 0.16 + 38 * u, 17 * u, '#d9ccff', w * 0.9);
+      g.fillStyle = 'rgba(18,8,40,.86)';
+      g.fillRect(0, h * 0.79, w * k, 96 * u);
+      g.fillStyle = '#f0b03a';
+      g.fillRect(0, h * 0.79, w * k, 3 * u);
+      golden(g, R.name, w / 2, h * 0.79 + 32 * u, 30 * u, w * 0.9);
+      plain(g, whoLine(R), w / 2, h * 0.79 + 66 * u, 15 * u, '#ffe9a8', w * 0.9);
+    } else {
+      g.save();
+      g.translate(w * 0.79 + (1 - k) * w * 0.5, h * 0.58);
+      g.scale(4.7 * u, 4.7 * u);
+      bird(g, mine(), -4, 8, -0.04, t * 0.4);
+      g.restore();
+      const X = w * 0.05,
+        room = w * 0.58;
+      golden(g, 'Play of the Game', X, h * 0.24, 36 * u, room, 'left');
+      plain(g, R.what, X, h * 0.24 + 34 * u, 17 * u, '#d9ccff', room, 'left');
+      g.fillStyle = 'rgba(18,8,40,.86)';
+      g.fillRect(0, h * 0.6, w * 0.64 * k, 96 * u);
+      g.fillStyle = '#f0b03a';
+      g.fillRect(0, h * 0.6, w * 0.64 * k, 3 * u);
+      golden(g, R.name, X, h * 0.6 + 32 * u, 30 * u, room, 'left');
+      plain(g, whoLine(R), X, h * 0.6 + 68 * u, 15 * u, '#ffe9a8', room, 'left');
+    }
+    g.restore();
+  }
+  function outro(R, w, h, t) {
+    const g = x,
+      u = Math.min(w, h) / 360,
+      k = ease(t / 0.3);
+    curtain(g, w, h, t);
+    golden(g, 'Slopper', w / 2, h * 0.3, 72 * u * (1.3 - 0.3 * k), w * 0.94);
+    plain(g, `${R.name} scored`, w / 2, h * 0.3 + 66 * u, 18 * u, '#d9ccff', w * 0.9);
+    golden(g, R.n.toLocaleString('en'), w / 2, h * 0.3 + 112 * u, 58 * u, w * 0.9);
+    plain(g, 'Can you beat it?', w / 2, h * 0.3 + 162 * u, 20 * u, '#fff', w * 0.9);
+    if (SITE()) plain(g, SITE(), w / 2, h * 0.3 + 192 * u, 19 * u, '#ffd34d', w * 0.9, 'center', 800);
+  }
+  /* On the end screen: the score card, then the clip, then again. It runs by itself and waits for nobody. */
+  let reel = null,
+    slot = null;
+  function openSlot() {
+    const c = $('oReel');
+    reel = bestMoment(world);
+    const b = $('oCard').getBoundingClientRect(),
+      d = Math.min(2, devicePixelRatio || 1);
+    if (!b.width) return;
+    c.width = Math.round(b.width * d);
+    c.height = Math.round(b.height * d);
+    slot = { c, g: c.getContext('2d', { alpha: false }), t: 0, part: 'card', E: null };
+    if (!reel) return;
+    const wide = W > 400 ? 520 : W,
+      high = (wide * c.height) / c.width;
+    slot.E = studio(reel, c, wide, 640, { S: c.width / wide, chores: [] });
+    slot.high = high;
+    reload(slot.E);
+  }
+  function drawSlot(dt) {
+    const s = slot;
+    if (!s) return;
+    s.t += dt;
+    const { c, g, E } = s,
+      img = $('oPic'),
+      w = c.width,
+      h = c.height;
+    let ready = false;
+    if (E && s.part === 'card') ready = seek(E, save.set.calm ? 2 : 5);
+    if (s.part === 'card') {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      curtain(g, w, h, s.t);
+      if (img.complete && img.naturalWidth) {
+        const k = Math.min((w * 0.95) / 16, (h * 0.95) / 9),
+          a = k * 16,
+          b = k * 9,
+          z = save.set.calm ? 1 : 1 + 0.012 * Math.sin(s.t * 2);
+        g.save();
+        g.translate(w / 2, h / 2);
+        g.scale(z, z);
+        g.beginPath();
+        g.roundRect(-a / 2, -b / 2, a, b, b * 0.06);
+        g.clip();
+        g.drawImage(img, -a / 2, -b / 2, a, b);
+        g.restore();
+      }
+      if (ready && s.t > 2.8) {
+        s.part = 'intro';
+        s.t = 0;
+        E.env.world = E.next;
+        E.env.view = { y: 0, of: null };
+        E.env.lord.near = 0;
+        E.env.acc = 0;
+        reload(E);
+      }
+      return;
+    }
+    if (s.part === 'intro') {
+      onStage(E, () => {
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        intro(reel, w, h, s.t);
+      });
+      if (s.t > 1.5) {
+        s.part = 'play';
+        s.t = 0;
+      }
+      return;
+    }
+    onStage(E, () => {
+      const over = roll(E, dt),
+        b = world.birds[0];
+      const y = VH - (b.y - world.cam) - 20,
+        to = Math.max(48, Math.min(VH - s.high, y - s.high * 0.56));
+      E.dy = E.dy === undefined || s.t < 0.05 ? to : E.dy + (to - E.dy) * Math.min(1, dt * 5);
+      DY = -E.dy * S;
+      if (E.wide < W) {
+        const l = Math.max(0, Math.min(W - E.wide, b.x - E.wide / 2));
+        E.lx = E.lx === undefined || s.t < 0.05 ? l : E.lx + (l - E.lx) * Math.min(1, dt * 5);
+        OX = -E.lx;
+      }
+      between(world, Math.min(1, acc / DT), dt, () => draw(dt));
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      const u = w / 360;
+      x.fillStyle = 'rgba(18,8,40,.8)';
+      box(x, 8 * u, h - 34 * u, 118 * u, 26 * u, 8 * u);
+      plain(
+        x,
+        reel.n.toLocaleString('en') + ' points',
+        67 * u,
+        h - 20.5 * u,
+        14 * u,
+        '#ffe9a8',
+        108 * u,
+        'center',
+        800,
+      );
+      s.over = over;
+    });
+    if (s.over) {
+      s.part = 'card';
+      s.t = 0;
+    }
+  }
+  /* The video. Each frame is drawn and encoded in turn, so it comes out smooth on any phone. MP4 with H.264 and AAC, which X takes. */
+  const LIB = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.6/dist/bundles/mediabunny.min.mjs',
+    AAC =
+      'https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.6/dist/bundles/mediabunny-aac-encoder.min.js';
+  const soon = (p) =>
+    Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('too slow')), 2e4))]);
+  /* better a silent video than none */
+  const makeFilm = (R, job) =>
+    shoot(R, job).catch((e) => {
+      if (!job.sound || job.stop) throw e;
+      job.quiet = true;
+      return shoot(R, job);
+    });
+  let film = null; /* the video of one run: {R, at, blob, bad, stop} */
+  const canFilm = () => !!window.VideoEncoder && (!window.claude || !!files);
+  async function shoot(R, job) {
+    const M = await import(LIB),
+      wideOne = W > 400,
+      PX = wideOne ? [1280, 720] : [720, 1280],
+      FPS = 30,
+      q = new M.Quality({ bitrate: 5e6 }),
+      opt = { codec: 'avc', quality: q };
+    if (!(await M.canEncodeVideo('avc', { width: PX[0], height: PX[1], quality: q })))
+      throw new Error('no h264');
+    const aq = { codec: 'aac', quality: new M.Quality({ bitrate: 128e3 }) },
+      can = () => M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, quality: aq.quality });
+    let sound = !job.quiet && (await can().catch(() => false));
+    if (!sound && !job.quiet)
+      try {
+        globalThis.Mediabunny = M;
+        await new Promise((ok, no) => {
+          const s = document.createElement('script');
+          s.src = AAC;
+          s.onload = ok;
+          s.onerror = no;
+          document.head.append(s);
+        });
+        globalThis.MediabunnyAacEncoder.registerAacEncoder();
+        sound = await can();
+      } catch {
+        sound = false;
+      }
+    job.sound = sound;
+    const c = document.createElement('canvas');
+    [c.width, c.height] = PX;
+    const high = 640,
+      wide = (high * PX[0]) / PX[1],
+      T0 = 1.7,
+      T2 = 1.9,
+      off = sound ? new OfflineAudioContext(2, 48000 * 14, 48000) : null;
+    const E = studio(R, c, wide, high, {
+      mute: !sound,
+      filming: {},
+      ac: off,
+      sfx: null,
+      band: null,
+      hall: null,
+      hiss: null,
+      beatAt: 0,
+      beatN: 0,
+      heat: 0,
+      nowAt: 0,
+    });
+    if (off) onStage(E, () => wire());
+    reload(E);
+    while (!seek(E, 12)) {
+      if (job.stop) return null;
+      await new Promise((r) => setTimeout(r));
+    }
+    E.env.world = E.next;
+    const out = new M.Output({
+        format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }),
+        target: new M.BufferTarget(),
+      }),
+      V = new M.CanvasSource(c, opt),
+      A = sound ? new M.AudioBufferSource(aq) : null;
+    out.addVideoTrack(V, { frameRate: FPS });
+    if (A) out.addAudioTrack(A);
+    await out.start();
+    const guess = (T0 + T2 + (R.to - R.from) / 120 + 1.2) * FPS;
+    let f = 0,
+      part = 0,
+      end = 0;
+    for (; ; f++) {
+      if (job.stop) {
+        await out.cancel();
+        return null;
+      }
+      const t = f / FPS;
+      onStage(E, () => {
+        nowAt = t;
+        const g = x;
+        if (t < T0) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          if (f === 0) play('act');
+          if (f === 3) play('ult');
+          intro(R, c.width, c.height, t);
+        } else if (!part) {
+          if (wide < W) {
+            const b = world.birds[0],
+              l = Math.max(0, Math.min(W - wide, b.x - wide / 2));
+            E.lx = E.lx === undefined ? l : E.lx + (l - E.lx) * 0.12;
+            OX = -E.lx;
+          }
+          const over = roll(E, 1 / FPS);
+          between(world, Math.min(1, acc / DT), 1 / FPS, () => draw(1 / FPS));
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          const u = Math.min(c.width, c.height) / 360;
+          g.globalAlpha = 0.92;
+          golden(g, 'Slopper', c.width - 10 * u, c.height - 20 * u, 21 * u, 300 * u, 'right');
+          g.globalAlpha = 1;
+          const s = t - T0;
+          if (s < 0.18) {
+            g.fillStyle = `rgba(255,255,255,${(1 - s / 0.18).toFixed(2)})`;
+            g.fillRect(0, 0, c.width, c.height);
+          }
+          if (over || t > 11.5) {
+            part = 1;
+            end = t + 1 / FPS;
+            play('bossdown');
+          }
+        } else {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          outro(R, c.width, c.height, t - end);
+        }
+        if (sound) music();
+      });
+      await V.add(t, 1 / FPS);
+      job.at = Math.min(0.97, f / guess);
+      if (f % 3 === 0) await new Promise((r) => setTimeout(r));
+      if (part && t - end > T2) break;
+    }
+    V.close();
+    if (A) {
+      const all = await off.startRendering(),
+        n = Math.round(((f + 1) / FPS) * 48000),
+        cut = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: 48000 });
+      for (const k of [0, 1]) {
+        const d = all.getChannelData(k).slice(0, n);
+        for (let i = 0; i < 14400; i++) d[n - 1 - i] *= i / 14400;
+        cut.copyToChannel(d, k);
+      }
+      await soon(A.add(cut));
+      A.close();
+    }
+    await soon(out.finalize());
+    E.env = null;
+    return new Blob([out.target.buffer], { type: 'video/mp4' });
+  }
+  function paintFilm() {
+    const b = $('shFilm'),
+      j = film;
+    b.hidden = !j || j.bad;
+    if (b.hidden) return;
+    b.disabled = !j.blob;
+    b.style.setProperty('--at', (j.blob ? 100 : Math.round(j.at * 100)) + '%');
+    b.textContent = j.blob
+      ? shareable(j)
+        ? 'Share the video'
+        : 'Save the video'
+      : `Making your video, ${Math.round(j.at * 100)}%`;
+  }
+  const clip = (j) => (j.file ??= new File([j.blob], `slopper-${j.R.n}.mp4`, { type: 'video/mp4' })),
+    shareable = (j) => {
+      try {
+        return (
+          !window.claude &&
+          matchMedia('(pointer:coarse)').matches &&
+          !!navigator.canShare?.({ files: [clip(j)] })
+        );
+      } catch {
+        return false;
+      }
+    };
+  function startFilm() {
+    /* when the share panel opens; closing it stops the work */
+    if (!reel || !canFilm()) {
+      if (!film || film.R !== reel) film = null;
+      paintFilm();
+      return;
+    }
+    if (film?.R === reel && (film.blob || film.bad)) {
+      paintFilm();
+      return;
+    }
+    const j = (film = { R: reel, at: 0, blob: null, bad: false, stop: false }),
+      t = setInterval(() => {
+        if (film === j) paintFilm();
+      }, 200);
+    paintFilm();
+    makeFilm(reel, j)
+      .then(
+        (b) => {
+          j.blob = b;
+          if (!b && film === j) film = null;
+        },
+        (e) => {
+          j.bad = true;
+          j.why = String(e);
+          if (film === j && !j.stop)
+            $('shNote').textContent = 'The video could not be made here. The picture works.';
+        },
+      )
+      .finally(() => {
+        clearInterval(t);
+        if (film === j) paintFilm();
+      });
+  }
+  function saveFilm() {
+    const j = film;
+    if (!j?.blob) return;
+    const n = $('shNote');
+    if (shareable(j)) {
+      navigator.share({ files: [clip(j)], text: shared.text + ' ' + LINK }).catch(() => {});
+      return;
+    }
+    if (!files) {
+      grabFile(j.blob, clip(j).name);
+      n.textContent = 'Video saved. Add it to your post.';
+      return;
+    }
+    files.save({ filename: clip(j).name, data: j.blob }).then(
+      () => {
+        n.textContent = 'Video saved. Add it to your post.';
+      },
+      (e) => {
+        if (e?.code !== 'declined') n.textContent = 'The video cannot be saved here.';
+      },
+    );
   }
 
   /* ---------- Drawing one frame ---------- */
@@ -4604,7 +8174,7 @@
     box(x, a, b, w, h, retro() ? 0 : h / 2);
   };
   let menuBox = null;
-  const LIVE = ['gifts', 'shots', 'foes'];
+  const LIVE = ['gifts', 'shots', 'foes', 'bolts', 'drops'];
   function keep(w) {
     /* where everything was one step ago */
     const b = w.birds[0];
@@ -4623,7 +8193,7 @@
       w.pal.ly = w.pal.y;
     }
   }
-  const view = { y: 0, of: null }; /* the camera on the screen: it glides after the one in the rules */
+  let view = { y: 0, of: null }; /* the camera on the screen: it glides after the one in the rules */
   const undo = [];
   function between(w, a, dt, show) {
     /* a: how far from the last step to the next */
@@ -4674,7 +8244,9 @@
       for (let i = was.length; i; i -= 3) was[i - 3][was[i - 2]] = was[i - 1];
     }
   }
-  let beat = 1 / 60; /* the time between two frames. Browsers round it, so frames that are nearly even count as even. */
+  let beat =
+    1 /
+    60; /* the time between two frames. Browsers round it, so frames that are nearly even count as even. */
   function even(dt) {
     for (const n of [1, 2, 3])
       if (Math.abs(dt - beat * n) < 0.0026) {
@@ -4690,13 +8262,24 @@
     chores = [];
     if (retro()) return;
     const d = mine();
-    for (const f of [1, -1]) for (let n = 0; n < 10; n++) chores.push(() => sticker(d, (((n + 0.5) / 10) * TAU) / 22, false, f));
+    for (const f of [1, -1])
+      for (let n = 0; n < 10; n++) chores.push(() => sticker(d, (((n + 0.5) / 10) * TAU) / 22, false, f));
     chores.push(
       () => lordHead(),
       () => hand(),
       () => face1(),
     );
     for (const f of [1, -1]) chores.push(() => sticker(d, 0, true, f));
+    chores.push(() => icon('bolt'));
+    {
+      const a = world?.act || 0;
+      chores.unshift(() => scenery(a % 5));
+      chores.push(
+        () => bossArt(a % 5),
+        () => scenery((a + 1) % 5),
+        () => bossArt((a + 1) % 5),
+      );
+    }
     for (const k in ACTS) chores.push(() => icon(k));
     for (const k in MEGAS) chores.push(() => megaFace(k));
     for (let n = 0; n < 10; n++) chores.push(() => tiny(d, n));
@@ -4729,7 +8312,9 @@
     }
     for (const t of BRAG) chores.push(() => line(t, 14, '#ff9af0'));
     for (const k in USES) for (const on of [true, false]) chores.push(() => keyPic(184, ...USES[k], on));
-    for (const f of [1, -1]) for (let n = 0; n < 10; n++) chores.push(() => sticker(BIRDS[1], (((n + 0.5) / 10) * TAU) / 22, false, f));
+    for (const f of [1, -1])
+      for (let n = 0; n < 10; n++)
+        chores.push(() => sticker(BIRDS[1], (((n + 0.5) / 10) * TAU) / 22, false, f));
   }
   function warm(w, from) {
     if (retro()) return;
@@ -4771,15 +8356,77 @@
       pace1.cap = pace1.cap > 2 ? 2 : 1.5;
     } else pace1.was = 0;
   }
+  /* The title picture: your hero on a post, and the Overlord coming up behind the buttons. */
+  const stage = { cam: 0, line: 0, dm: null },
+    star0 = { alive: true, x: 0, y: 0 };
+  let hopAt = 0;
+  function keyArt(dt) {
+    if ($('menu').hidden) return;
+    if (!menuBox || clock > menuBox.at + 0.4)
+      menuBox = { at: clock, box: $('modes').getBoundingClientRect(), h1: $('sub').getBoundingClientRect() };
+    const { box: B, h1 } = menuBox,
+      k = VH / innerHeight,
+      top = h1.bottom * k,
+      low = (B.top + 4) * k,
+      room = low - top,
+      calm = save.set.calm,
+      X = W / 2;
+    const headTop = low - Math.max(92, Math.min(150, room * 0.42)),
+      z = Math.max(1, Math.min(3.4, (headTop - top) / 62)),
+      y = headTop - 10,
+      hop = calm ? 0 : Math.abs(Math.sin(clock * 2.6));
+    rays(X, y - 40 * z * 0.5, 16, Math.max(W, VH) * 0.7, 'rgba(255,226,140,.07)', calm ? 0 : clock * 0.12);
+    stage.line = VH - headTop;
+    star0.x = X + Math.sin(clock * 0.8) * 90;
+    star0.y = stage.line + 90;
+    lord.near = 0;
+    lordBody(stage, star0, dt);
+    const w = Math.min(250, W * 0.62),
+      m = (menuCard ??= (() => {
+        const p = POSTS.findIndex((q) => q[0].name === 'Funnel Lord');
+        return { kind: 'post', p, w: PLAINW, h: tall(p) };
+      })()),
+      s = w / m.w;
+    x.save();
+    x.translate(X, y + 6 + (calm ? 0 : (1 - hop) * 3));
+    x.rotate(-0.03);
+    x.fillStyle = 'rgba(0,0,0,.4)';
+    box(x, -w / 2 + 2, 5, w - 4, m.h * s, 12);
+    x.drawImage(card(m), -w / 2, 0, w, m.h * s);
+    x.restore();
+    const c = (art['hero' + save.bird] ??= sheet(84 * 3.4, 84 * 3.4, (g) => {
+      g.scale(3.4, 3.4);
+      const keep = S;
+      S *= 3.4;
+      const id = 'kH' + save.bird;
+      try {
+        const d = { ...mine(), id: mine().id };
+        delete art['k' + d.id + '0' + false + 1];
+        const q = sticker(d, 0.01, false, 1);
+        g.drawImage(q, 0, 0, 84, 84);
+        delete art['k' + d.id + '0' + false + 1];
+      } finally {
+        S = keep;
+      }
+    }));
+    const q = 84 * z;
+    x.save();
+    x.translate(X, y + 2 - hop * 9 * z * 0.5);
+    const sq = calm ? 0 : 0.05 * (1 - hop);
+    x.scale(1 + sq, 1 - sq);
+    x.drawImage(c, -q / 2, -q * 0.68, q, q);
+    x.restore();
+  }
+  let menuCard = null;
   function draw(dt) {
-    x.setTransform(S, 0, 0, S, 0, 0);
+    x.setTransform(S, 0, 0, S, 0, DY);
     x.globalAlpha = 1;
     let w = world;
     if (shake > 0 && !save.set.calm)
-      x.translate(Math.round(Math.sin(clock * 90) * shake * 5), Math.round(Math.cos(clock * 70) * shake * 4));
+      x.translate(Math.round(Math.sin(clock * 90) * shake * 7), Math.round(Math.cos(clock * 70) * shake * 4));
     const cam = w ? w.cam : menuDist,
       px = retro();
-    backdrop(scene);
+    backdrop(w ? w.act : Math.min(4, save.act), cam);
     x.save();
     x.translate(OX, 0);
     if (VW > W + 1) {
@@ -4794,26 +8441,7 @@
       const m = (menuWorld ??= mkWorld('classic', 12));
       while (m.top < menuDist + 1300) addRow(m);
       while (m.posts[0].top < menuDist - 60) m.posts.shift();
-      timeline(m, menuDist, true);
-      x.fillStyle = 'rgba(8,9,14,.55)';
-      x.fillRect(0, 0, W, VH);
-      if (state === 'menu' && $('menu').hidden === false) {
-        if (!menuBox || clock > menuBox.at + 0.4)
-          menuBox = { at: clock, box: $('modes').getBoundingClientRect(), h1: document.querySelector('#menu h1').getBoundingClientRect() };
-        const { box, h1 } = menuBox,
-          room = ((box.top - h1.bottom) / innerHeight) * VH,
-          k = room < 34 ? 0 : Math.round(Math.min(3, room / 38) * 10) / 10;
-        if (k)
-          flyer(
-            mine(),
-            W / 2,
-            ((h1.bottom + box.top) / 2 / innerHeight) * VH - Math.abs(Math.sin(clock * 3)) * k * 7 + k * 3,
-            -0.08,
-            clock * 0.6,
-            false,
-            k,
-          );
-      }
+      keyArt(dt);
     } else {
       const b = w.birds[0],
         gh = w.ghost,
@@ -4823,6 +8451,8 @@
         timeline(w, cam);
         ribbon(w, at);
         megaBack(w, b, at);
+        drawFlying(w, at);
+        drawBoss(w, at);
         lordBody(w, b, dt);
         lordHands(w, b);
       }
@@ -4834,7 +8464,7 @@
           x.globalAlpha = 1;
         }
       }
-      if (b.vy > 640 && !save.set.calm && !out)
+      if (!out && !drawTrail(b, at) && b.vy > 640 && !save.set.calm)
         for (let i = 5; i--;) {
           x.globalAlpha = 0.1 + 0.05 * (5 - i);
           x.fillStyle = ['#ffd34d', '#ff5a70', '#7cc4ff'][i % 3];
@@ -4849,15 +8479,7 @@
         c ? x.drawImage(c, -42, -44, 84, 84) : flyer(BIRDS[1], 0, 0, 0, clock, false);
         x.restore();
       }
-      if (state === 'ready' && !w.hand) {
-        for (const k of [-1, 1]) {
-          const a = W / 2 + k * (118 + Math.sin(clock * 5) * 5),
-            y = at(b.y + 13);
-          x.fillStyle = 'rgba(11,12,18,.8)';
-          dot(x, a, y - 60, 27);
-          poly(x, '#fff', a + k * 12, y - 60, a - k * 7, y - 72, a - k * 7, y - 48);
-        }
-      }
+      if (state === 'ready' && !w.hand) coach(b);
       if (out) meadow(w, b);
       else if (b.alive) {
         crab(w, b, at(b.y), state === 'ready');
@@ -4874,18 +8496,31 @@
         }
       }
       megaFront(w, b, at);
-      const loud = w.mega && !(w.mega.k === 'seed' && w.mega.ate) && !w.mega.over && w.tick - w.mega.from < 180;
+      drawShout(w);
+      const loud =
+        w.mega && !(w.mega.k === 'seed' && w.mega.ate) && !w.mega.over && w.tick - w.mega.from < 180;
       for (const p of w.pops) {
-        if (p.big && loud) continue;
+        if (p.big && (loud || banner)) {
+          if (p.y) p.age = 9;
+          continue;
+        }
+        if (p.big && p.y && w.pops.some((q) => q.big && !q.y && q.age < 1.5)) continue;
         p.age += dt;
         const k = p.age < 0.12 ? 0.6 + p.age * 3.4 : 1,
-          y = p.big ? headH + (p.y ? 178 : 146) - p.age * 10 : Math.max(headH + 64, at(p.y + p.age * 34));
+          y = p.big
+            ? headH + (p.y ? 178 : 146) + (w.boss ? 96 : 0) - p.age * 10
+            : Math.max(headH + 64, at(p.y + p.age * 34));
         x.globalAlpha = Math.min(1, (1.5 - p.age) * 3);
         if (p.age < 1.5) tag(p.t, p.x, y, p.z, p.c, k);
         x.globalAlpha = 1;
       }
+      if (lord) lordSays(b);
       keyRow(w, b);
-      w.pops = w.pops.filter((p, i) => p.age < 1.5 && !(p.big && w.pops.some((q, j) => j > i && q.big && !q.y === !p.y)));
+      drawBanner(dt);
+      drawToast(w, dt);
+      w.pops = w.pops.filter(
+        (p, i) => p.age < 1.5 && !(p.big && w.pops.some((q, j) => j > i && q.big && !q.y === !p.y)),
+      );
     }
     for (const f of feathers) {
       f.t += dt;
@@ -4900,6 +8535,16 @@
       x.save();
       x.globalAlpha = Math.max(0, 1 - f.t);
       x.translate(f.a, f.b);
+      if (f.dust) {
+        x.globalAlpha *= 0.55;
+        x.fillStyle = f.c;
+        x.beginPath();
+        x.arc(0, 0, 3 + f.t * 9, 0, TAU);
+        x.fill();
+        x.restore();
+        f.v -= 250 * dt;
+        continue;
+      }
       x.rotate(f.t * f.s);
       x.fillStyle = f.c;
       x.beginPath();
@@ -4915,7 +8560,7 @@
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.globalAlpha = Math.min(0.7, flash * 4);
       x.fillStyle = '#fff';
-      x.fillRect(0, 0, cv.width, cv.height);
+      x.fillRect(0, 0, x.canvas.width, x.canvas.height);
       x.globalAlpha = 1;
     }
     if (px) {
@@ -5242,7 +8887,8 @@
       const a = (i * 61 + 13) % W,
         y = g0 + 24 + ((i * 47) % Math.max(30, VH - g0 - 30));
       x.fillStyle = ['#ff7ab8', '#fff', '#ffd34d', '#b48bff'][i % 4];
-      for (let k = 0; k < 5; k++) dot(x, a + Math.cos((k * TAU) / 5) * 4, y + Math.sin((k * TAU) / 5) * 4, 2.8);
+      for (let k = 0; k < 5; k++)
+        dot(x, a + Math.cos((k * TAU) / 5) * 4, y + Math.sin((k * TAU) / 5) * 4, 2.8);
       x.fillStyle = '#ffb52e';
       dot(x, a, y, 2.4);
     }
@@ -5265,11 +8911,13 @@
       x.restore();
     }
     crab(w, b, at(b.y));
-    if (s > 1.6 && s < 4.6) tag(s < 3.1 ? 'Is this the offline mode?' : 'The resolution is amazing', W / 2, VH * 0.36, 17, '#fff');
+    if (s > 1.6 && s < 4.6)
+      tag(s < 3.1 ? 'Is this the offline mode?' : 'The resolution is amazing', W / 2, VH * 0.36, 17, '#fff');
   }
   const BRAG = ['trust me', 'I got this', 'refactoring...', 'almost done', 'tests? lol', 'shipping it'];
   let keyBoxes = [];
   const USES = {
+    Q: ['Q', 'Super', '', '#ffd34d', '#8a4a0c'],
     S: ['S', 'Spend', '1 month = 1 launch', '#3ee08f', '#14572f'],
     B: ['B', 'Bookmark', 'Save this post', '#7cc4ff', '#1b4a7d'],
   };
@@ -5295,35 +8943,211 @@
     say(g, px, name, m, Y + 17, 16.5, 800, '#0a1a2a', { al: 'center', room: wd - l - 14 });
     say(g, px, sub, m, Y + 33.5, 11, 700, '#12304a', { al: 'center', room: wd - l - 14 });
   }
-  const keyPic = (wd, k, ...a) => note('k' + k + wd + !!a[4] + thumbs() + S, () => sheet(wd, 52, (g) => keyFace(g, 0, 0, wd, k, ...a)));
+  const keyPic = (wd, k, ...a) =>
+    note('k' + k + wd + !!a[4] + thumbs() + S, () => sheet(wd, 52, (g) => keyFace(g, 0, 0, wd, k, ...a)));
+  /* The super is a round dial in the middle: it fills up as you climb, and one tap uses it. What is left and right of it is always
+   free for the thumbs that steer. A bookmark or a Seed Round gets a smaller button beside it. */
+  const dialPic = (d, on) =>
+    (art['dial' + d.id + on] ??= sheet(80, 80, (g) => {
+      g.fillStyle = '#120a28';
+      dot(g, 40, 42, 37);
+      g.fillStyle = vert(g, 4, 76, '#ffe9a0', '#d99a1f', '#8a4a0c');
+      dot(g, 40, 40, 36);
+      g.fillStyle = '#1a1040';
+      dot(g, 40, 40, 32.5);
+      g.save();
+      g.beginPath();
+      g.arc(40, 40, 25, 0, TAU);
+      g.clip();
+      g.fillStyle = on ? vert(g, 15, 65, '#ff9a4d', '#c21f45') : '#33277a';
+      g.fillRect(0, 0, 80, 80);
+      g.globalAlpha = on ? 1 : 0.6;
+      g.translate(40, 48);
+      g.scale(1.02, 1.02);
+      bird(g, d, 0, 0, 0, 0.05);
+      g.restore();
+    }));
+  const keyCap = (k) =>
+    note('cap' + k + S, () =>
+      sheet(26, 28, (g) => {
+        g.fillStyle = 'rgba(0,0,0,.45)';
+        box(g, 1, 3, 24, 24, 6);
+        g.fillStyle = '#fff';
+        box(g, 1, 1, 24, 23, 6);
+        say(g, false, k, 13, 13, 14, 800, INK, { al: 'center' });
+      }),
+    );
+  const sidePic = (k, on) =>
+    (art['side' + k + on] ??= sheet(60, 60, (g) => {
+      g.globalAlpha = on ? 1 : 0.5;
+      g.fillStyle = '#120a28';
+      dot(g, 30, 32, 27);
+      g.fillStyle = '#fff';
+      dot(g, 30, 30, 27);
+      g.fillStyle = k === 'S' ? '#2f9e62' : '#1d8fe0';
+      dot(g, 30, 30, 23.5);
+      g.translate(30, 30);
+      if (k === 'S') {
+        g.scale(1.6, 1.6);
+        coin(g, 0, 0, 0);
+      } else {
+        g.scale(1.5, 1.5);
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.moveTo(-5.5, 8);
+        g.lineTo(-5.5, -8);
+        g.lineTo(5.5, -8);
+        g.lineTo(5.5, 8);
+        g.lineTo(0, 3.6);
+        g.closePath();
+        g.fill();
+      }
+    }));
+  function lordSays(b) {
+    /* over his hands */
+    const age = clock - lord.at;
+    if (b.alive && lord.say && age < 2.8) {
+      const k = Math.min(1, age * 7, (2.8 - age) * 7);
+      const px = false;
+      x.font = fontOf(px, 800, 12);
+      let l = [''];
+      for (const t of lord.say.split(' ')) {
+        const j = (l.at(-1) + ' ' + t).trim();
+        if (l.at(-1) && x.measureText(j).width > 108) l.push(t);
+        else l[l.length - 1] = j;
+      } /* left of the dial, so that it covers neither */
+      const q = Math.max(...l.map((t) => x.measureText(t).width)) + 20,
+        h = 11 + l.length * 14.5;
+      x.save();
+      x.translate(W / 2 - 46 - q / 2, VH - 46 - safeB);
+      x.scale(k, k);
+      x.fillStyle = '#b6ff3c';
+      box(x, -q / 2 - 2, -h / 2 - 2, q + 4, h + 4, 14);
+      x.fillStyle = '#1d0a45';
+      box(x, -q / 2, -h / 2, q, h, 12);
+      l.forEach((t, i) =>
+        say(x, px, t, 0, (i - (l.length - 1) / 2) * 14.5 + 0.5, 12, 800, '#d9ff94', { al: 'center' }),
+      );
+      x.restore();
+    }
+  }
   function keyRow(w, b) {
-    /* what you can use right now, with its key; a button by touch */
-    const all = [];
-    if (!b.alive || (state !== 'play' && state !== 'count' && state !== 'paused')) {
+    if (!b.alive || (state !== 'play' && state !== 'count' && state !== 'paused' && state !== 'ready')) {
       keyBoxes = [];
       return;
     }
-    if (w.mega?.k === 'seed') all.push([...USES.S, canSpend(w), spend]);
-    if (w.saved && w.mega?.k !== 'grass') all.push([...USES.B, canMark(w), pin]);
-    const px = retro(),
-      h = 46,
-      wd = all.length > 1 ? 160 : 184,
-      t = save.set.calm ? 0 : clock;
-    let X = (W - all.length * (wd + 8) + 8) / 2;
-    keyBoxes = all.map(([k, name, sub, c, dark, on, f]) => {
-      const Y = VH - 66 + (on ? 0 : 3),
-        q = { x: X, y: Y, w: wd, h, f };
-      if (on && k === 'B') {
-        x.globalAlpha = 0.35 + 0.3 * Math.sin(t * 6);
-        x.fillStyle = '#fff';
-        box(x, X - 4, Y - 4, wd + 8, h + 11, px ? 0 : 27);
-        x.globalAlpha = 1;
-      }
-      if (px) keyFace(x, X, Y, wd, k, name, sub, c, dark, on);
-      else x.drawImage(keyPic(wd, k, name, sub, c, dark, on), X, Y, wd, h + 6);
-      X += wd + 8;
-      return q;
+    const X = W / 2,
+      Y = VH - 50 - safeB,
+      on = canUlt(w),
+      u = w.ult / 100,
+      calm = save.set.calm,
+      keys = !thumbs(),
+      z = on && !calm ? 1 + 0.05 * Math.sin(clock * 7) : 1;
+    keyBoxes = [];
+    if (on) {
+      keyBoxes.push({
+        x: X,
+        y: Y,
+        r: 46,
+        f: (v) => {
+          save.hints++;
+          ultimate(v);
+        },
+      });
+      x.fillStyle = `rgba(255,226,122,${calm ? 0.4 : (0.3 + 0.2 * Math.sin(clock * 7)).toFixed(2)})`;
+      dot(x, X, Y, 46);
+    }
+    x.save();
+    x.translate(X, Y);
+    x.scale(z, z);
+    x.drawImage(dialPic(mine(), on), -40, -40, 80, 80);
+    x.lineCap = 'butt';
+    x.lineWidth = 6;
+    x.strokeStyle = '#0d0722';
+    x.beginPath();
+    x.arc(0, 0, 29, 0, TAU);
+    x.stroke();
+    if (u > 0) {
+      x.strokeStyle = on ? '#ffd34d' : '#4fc4ff';
+      x.beginPath();
+      x.arc(0, 0, 29, -Math.PI / 2, -Math.PI / 2 + TAU * u);
+      x.stroke();
+    }
+    x.restore();
+    if (on) {
+      if (keys) x.drawImage(keyCap('Q'), X + 18, Y - 42, 26, 28);
+      if (save.hints < 4)
+        tag(keys ? 'Press Q for your super' : 'Tap for your super', X, Y - 60, 15, '#ffe27a');
+    }
+    const more = [];
+    if (w.saved && w.mega?.k !== 'grass') more.push(['B', 'Save spot', canMark(w), pin]);
+    if (w.mega?.k === 'seed') more.push(['S', 'Launch', canSpend(w), spend]);
+    more.forEach(([k, name, ok, f], i) => {
+      const a = X + (i ? -76 : 76),
+        y = Y + 3;
+      keyBoxes.push({ x: a, y, r: 34, f });
+      x.drawImage(sidePic(k, ok), a - 30, y - 30, 60, 60);
+      if (keys) x.drawImage(keyCap(k), a + 10, y - 34, 22, 24);
+      tag(name, a, y + 34, 11.5, '#fff');
     });
+  }
+  function coach(b) {
+    /* before a run: where the thumbs go */
+    const y = VH - 286 - safeB,
+      h = 128,
+      w = Math.min(150, W / 2 - 20),
+      t = save.set.calm ? 0 : Math.sin(clock * 5) * 5;
+    for (const k of [-1, 1]) {
+      const X = W / 2 + k * (w / 2 + 8);
+      x.fillStyle = 'rgba(18,10,40,.86)';
+      box(x, X - w / 2, y, w, h, 20);
+      x.strokeStyle = '#f0b03a';
+      x.lineWidth = 2.5;
+      x.beginPath();
+      x.roundRect(X - w / 2, y, w, h, 20);
+      x.stroke();
+      const a = X + k * t;
+      poly(x, '#ffd34d', a + k * 24, y + 46, a - k * 10, y + 20, a - k * 10, y + 72);
+      poly(x, '#ffd34d', a - k * 8, y + 37, a - k * 24, y + 37, a - k * 24, y + 55, a - k * 8, y + 55);
+      tag(k < 0 ? 'Hold left' : 'Hold right', X, y + 100, 17, '#fff');
+    }
+  }
+  function crest(g, i) {
+    g.save();
+    g.scale(4, 4);
+    g.translate(12, 12.5);
+    const C = [
+      ['#7fdcf5', '#2a6fc4'],
+      ['#d9b3ff', '#7a35e0'],
+      ['#ffc44d', '#d5204f'],
+    ][i];
+    for (let k = 0; k <= i; k++) {
+      const X = (k - i / 2) * 7.4,
+        s = i === 0 ? 1.25 : i === 1 ? 0.95 : 0.8;
+      g.save();
+      g.translate(X, i === 2 && k !== 1 ? 2 : 0);
+      g.scale(s, s);
+      g.beginPath();
+      g.moveTo(0, -8);
+      g.lineTo(6, 0);
+      g.lineTo(0, 8);
+      g.lineTo(-6, 0);
+      g.closePath();
+      g.fillStyle = vert(g, -8, 8, C[0], C[1]);
+      g.fill();
+      g.strokeStyle = '#120a28';
+      g.lineWidth = 1.4;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(0, -8);
+      g.lineTo(0, 8);
+      g.lineTo(-6, 0);
+      g.closePath();
+      g.fillStyle = 'rgba(255,255,255,.25)';
+      g.fill();
+      g.restore();
+    }
+    g.restore();
   }
   function ribbon(w, at) {
     /* the post you go back to */
@@ -5337,7 +9161,20 @@
     x.roundRect(q.x, y, q.w, q.h, retro() ? 0 : 10);
     x.stroke();
     poly(x, '#1b4a7d', a, y - 7, a + 16, y - 7, a + 16, y + 24, a + 8, y + 17, a, y + 24);
-    poly(x, '#4a99e9', a + 1.5, y - 5.5, a + 14.5, y - 5.5, a + 14.5, y + 20.5, a + 8, y + 14.5, a + 1.5, y + 20.5);
+    poly(
+      x,
+      '#4a99e9',
+      a + 1.5,
+      y - 5.5,
+      a + 14.5,
+      y - 5.5,
+      a + 14.5,
+      y + 20.5,
+      a + 8,
+      y + 14.5,
+      a + 1.5,
+      y + 20.5,
+    );
   }
   const nameSize = (d) => Math.min(64, (W - 24) / (d.name.length * 0.66));
   function megaFront(w, b, at) {
@@ -5355,7 +9192,8 @@
         z = nameSize(d);
       x.save();
       x.globalAlpha = Math.min(1, (1.5 - s) * 4);
-      if (!save.set.calm && s < 0.5) rays(W / 2, y, 16, VH, `rgba(255,255,255,${(0.32 * (1 - s * 2)).toFixed(3)})`, s);
+      if (!save.set.calm && s < 0.5)
+        rays(W / 2, y, 16, VH, `rgba(255,255,255,${(0.32 * (1 - s * 2)).toFixed(3)})`, s);
       x.translate(W / 2, y);
       x.rotate(save.set.calm ? 0 : -0.05 + Math.sin(s * 30) * 0.02 * Math.max(0, 1 - s));
       x.scale(k, k);
@@ -5373,7 +9211,7 @@
       x.font = fontOf(px, 800, 15);
       const c = Math.ceil(x.measureText(m.k === 'seed' ? 'Runway: 10 months' : t).width) + 30,
         X = (W - c) / 2,
-        Y = headH + 9;
+        Y = headH + 15 + (w.boss ? 40 : 0);
       bar(X, Y, c, 28, '#1a1430');
       say(x, px, t, W / 2, Y + 13, 15, 800, d.c, { al: 'center' });
       x.fillStyle = d.c;
@@ -5390,7 +9228,7 @@
           msg = d.again ? AGAIN[(d.n + d.again * 3) % AGAIN.length] : first,
           l = folded(msg, 12, W - 84),
           h = 36 + l.length * 15.5,
-          y = headH + 8 - (1 - k) * 120;
+          y = headH + 14 - (1 - k) * 120;
         x.save();
         x.translate(all / 2 + dx, y + h / 2);
         x.rotate(tilt);
@@ -5401,11 +9239,17 @@
             box(x, 10, 4, W - 20, h, px ? 0 : 14);
             x.fillStyle = '#fff';
             box(x, 10, 0, W - 20, h, px ? 0 : 14);
-            avatar(x, 38, 24, 14, { c: SHADES[d.n % SHADES.length], n: d.n, face: /Bot|AI/.test(who) ? 'robot' : 'grin' });
+            avatar(x, 38, 24, 14, {
+              c: SHADES[d.n % SHADES.length],
+              n: d.n,
+              face: /Bot|AI/.test(who) ? 'robot' : 'grin',
+            });
             say(x, px, who, 62, 15.5, 11.5, 800, INK);
             x.fillStyle = INK;
             box(x, W - 92, 5, 75, 21, px ? 0 : 10.5);
-            say(x, px, thumbs() ? 'Tap to ghost' : 'G to ghost', W - 54.5, 16, 9.6, 800, '#fff', { al: 'center' });
+            say(x, px, thumbs() ? 'Tap to ghost' : 'G to ghost', W - 54.5, 16, 9.6, 800, '#fff', {
+              al: 'center',
+            });
             l.forEach((q, i) => say(x, px, q, 62, 33.5 + i * 15.5, 12, 400, INK, { room: W - 80 }));
           });
         px
@@ -5431,11 +9275,27 @@
       if (flown.t < 0.45) inbox(flown.d, 9, 9, flown.t * flown.t * 2400, flown.t * 0.9);
       else flown = null;
     }
-    x.fillStyle = '#0b0c12';
+    x.fillStyle = art.head ??= (() => {
+      const f = x.createLinearGradient(0, 0, 0, headH);
+      f.addColorStop(0, '#120c2c');
+      f.addColorStop(1, '#2a1d5c');
+      return f;
+    })();
     x.fillRect(0, 0, W, headH);
-    x.fillStyle = '#2b3040';
-    x.fillRect(0, headH, W, 1);
-    words(b.score, W / 2, headH - 25, 34, w.on.trending ? '#ff9a4d' : '#fff');
+    gauges(w);
+    if (b.score !== shownN) {
+      if (b.score - shownN >= 50) punch = 1;
+      shownN = b.score;
+    }
+    punch = Math.max(0, punch - dt * 5);
+    {
+      const z = 1 + punch * 0.28;
+      x.save();
+      x.translate(W / 2, headH - 25);
+      x.scale(z, z);
+      words(b.score, 0, 0, 34, w.on.trending ? '#ffb04d' : '#fff');
+      x.restore();
+    }
     let a = 14;
     const y = headH - 25,
       on = [
@@ -5462,7 +9322,7 @@
       }
       a += 28;
     }
-    if (w.combo >= 2) {
+    if (w.combo >= 4 && !w.boss && !w.dm && !banner && !toasts[0]?.t) {
       const v = Math.max(0, (w.comboEnd - w.tick) / 270),
         t = `Combo x${w.combo}`;
       let c = 26;
@@ -5470,21 +9330,32 @@
         x.font = fontOf(px, 800, 15);
         c += Math.ceil(x.measureText(t).width);
       } else for (const q of chunks(t)) c += inked(q, SOFT(25), 25, INK, 2).adv * 0.6;
-      const X = (W - c) / 2,
-        Y = headH + (w.dm ? 90 : 9) + (w.mega ? 36 : 0);
+      const X = w.boss ? 8 : (W - c) / 2,
+        Y = headH + (w.dm ? 96 : 15) + (w.mega ? 36 : 0) + (w.boss ? 40 : 0);
       bar(X, Y, c, 26, '#ffd34d');
       if (px) say(x, px, t, W / 2, Y + 13.5, 15, 800, INK, { al: 'center' });
-      else spell(t, W / 2, Y + 13.5, SOFT(25), 25, INK, 0.6, false);
+      else spell(t, X + c / 2, Y + 13.5, SOFT(25), 25, INK, 0.6, false);
       x.fillStyle = '#dd2148';
       x.fillRect(X + 13, Y + 21.5, (c - 26) * v, 2.4);
     }
   }
+  let squash = 0,
+    punch = 0,
+    shownN = 0,
+    freeze = 0,
+    slow = 0;
   function crab(w, b, y, still) {
     /* it leans the way it runs, and spins in a big launch */
     const X = b.x,
       run = b.on && Math.abs(b.vx) > 25,
       cy =
-        y - 13 + (still && !w.hand ? -Math.abs(Math.sin(clock * 4)) * 9 : run && !save.set.calm ? -Math.abs(Math.sin(clock * 16)) * 4 : 0);
+        y -
+        13 +
+        (still && !w.hand
+          ? -Math.abs(Math.sin(clock * 4)) * 9
+          : run && !save.set.calm
+            ? -Math.abs(Math.sin(clock * 16)) * 4
+            : 0);
     if (w.shield && b.alive) {
       x.fillStyle = 'rgba(47,111,206,.22)';
       dot(x, X, cy, 25);
@@ -5495,17 +9366,29 @@
       x.stroke();
     }
     if (b.hurt > 0 && b.alive && w.tick % 14 < 6) return;
-    const rot = b.alive ? (b.spin && b.vy > 0 && !save.set.calm ? (clock * 15) % TAU : Math.max(-0.5, Math.min(0.35, -b.vy / 1600))) : 1.45,
+    const rot = b.alive
+        ? b.spin && b.vy > 0 && !save.set.calm
+          ? (clock * 15) % TAU
+          : Math.max(-0.5, Math.min(0.35, -b.vy / 1600))
+        : 1.45,
       t = clock * (b.alive ? (b.vy > 0 || run ? 1 : 0.45) : 0);
     x.save();
     x.translate(retro() ? Math.round(X) : X, retro() ? Math.round(cy) : cy);
-    x.scale(b.face, 1);
+    {
+      const q = save.set.calm || !b.alive ? 0 : squash * Math.cos((1 - squash) * 9) * 0.26,
+        v = save.set.calm || b.on || b.spin || !b.alive ? 0 : Math.min(0.09, Math.abs(b.vy) / 9000);
+      if (w.fx.lurk) x.globalAlpha = 0.45;
+      x.translate(0, 13);
+      x.scale(b.face * (1 + q - v), 1 - q + v);
+      x.translate(0, -13);
+    }
     if (retro()) flyer(mine(), 0, 0, rot, t, !b.alive);
     else {
       x.rotate(rot);
       x.drawImage(sticker(mine(), t, !b.alive, b.face), -42, -44, 84, 84);
     }
     x.restore();
+    x.globalAlpha = 1;
   }
   function sticker(d, t, sad, f = 1) {
     /* the player with a white edge and a soft shadow, so it stands out over any post */
@@ -5523,13 +9406,246 @@
       q.fillStyle = '#14172b';
       q.fillRect(0, 0, m.width, m.height);
       g.globalAlpha = 0.09;
-      for (let i = 0; i < 10; i++) g.drawImage(m, Math.cos((i * TAU) / 10) * 3.4, 3 + Math.sin((i * TAU) / 10) * 3.4, 84, 84);
+      for (let i = 0; i < 10; i++)
+        g.drawImage(m, Math.cos((i * TAU) / 10) * 3.4, 3 + Math.sin((i * TAU) / 10) * 3.4, 84, 84);
       g.globalAlpha = 1;
       q.fillStyle = '#fff';
       q.fillRect(0, 0, m.width, m.height);
-      for (let i = 0; i < 14; i++) g.drawImage(m, Math.cos((i * TAU) / 14) * 2, Math.sin((i * TAU) / 14) * 2, 84, 84);
+      for (let i = 0; i < 14; i++)
+        g.drawImage(m, Math.cos((i * TAU) / 14) * 2, Math.sin((i * TAU) / 14) * 2, 84, 84);
       g.drawImage(c, 0, 0, 84, 84);
     }));
+  }
+  /* What the player sees and feels when something happens in the rules: a held breath, a slow moment, dust, a title. */
+  function show2(e) {
+    if (!reeling) {
+      moment(e, world);
+      tally(e, world);
+    }
+    const calm = save.set.calm,
+      b = world.birds[0],
+      Y = VH - (b.y - world.cam),
+      fly = (n, c, X = b.x, y = Y - 13, v = 260) => {
+        for (let i = 0; i < n; i++)
+          feathers.push({
+            a: X,
+            b: y,
+            u: (Math.random() - 0.5) * v * 2,
+            v: -Math.random() * v * 0.9,
+            t: Math.random() * 0.2,
+            s: Math.random() * 8 - 4,
+            c: c[i % c.length],
+          });
+      };
+    if (e === 'flap' || e === 'big') {
+      squash = 1;
+      if (!calm)
+        for (const s of [-1, 1])
+          for (let i = 0; i < (e === 'big' ? 3 : 1); i++)
+            feathers.push({
+              a: b.x + s * 7,
+              b: Y + 1,
+              u: s * (40 + i * 34),
+              v: -14 - i * 8,
+              t: 0.25,
+              s: 0,
+              c: '#fff',
+              dust: true,
+            });
+    }
+    const B = world.boss,
+      at = B ? [B.x, VH - B.h] : null;
+    if (e === 'stomp' && !calm) freeze = 0.035;
+    if (e === 'mega' || e === 'ult') {
+      if (!calm) freeze = 0.09;
+      squash = 1;
+    }
+    if (e === 'ult') {
+      shake = 0.8;
+      flash = 0.1;
+      fly(30, ['#ffd34d', '#fff', ...mine().col]);
+    }
+    if (e === 'boss') {
+      const d = BOSSES[B.k];
+      banner = { small: 'Boss fight', big: d.name, t: 0, len: 1.6, c: '#ff8a9d' };
+      shake = 1;
+    }
+    if (e === 'bosshit' && at) {
+      if (!calm) freeze = 0.045;
+      shake = 0.45;
+      fly(12, ['#ffe27a', BOSSES[B.k].c, '#fff'], ...at);
+    }
+    if (e === 'bossdown' && at) {
+      if (!calm) {
+        freeze = 0.13;
+        slow = 0.75;
+      }
+      shake = 1;
+      flash = 0.15;
+      fly(60, ['#ffd34d', BOSSES[B.k].c, '#fff', '#ff8a3d'], ...at, 420);
+      const a = world.act + 1;
+      chores.unshift(() => scenery(a % 5));
+      chores.push(() => bossArt(a % 5));
+    }
+    if (e === 'act') {
+      const a = world.act;
+      delete art['sc' + ((a + 4) % 5)];
+      flash = 0.2;
+      banner = {
+        small: 'Act ' + (ROMAN[a] || a + 1) + (twist(world) < 0 ? '' : ', ' + TWISTS[twist(world)][0]),
+        big: a < 5 ? ACTNAMES[a] : ACTNAMES[a % 5] + ' again',
+        t: world.choice ? -0.1 : 0,
+        len: 2.1,
+      };
+    }
+    if (e === 'second' || e === 'net') {
+      flash = 0.1;
+      fly(20, ['#ffd34d', '#fff']);
+    }
+  }
+  const cardIcon = (g, k) => {
+    const f = (k) => {
+      g.scale(1.5, 1.5);
+      sign(g, k);
+    };
+    ({
+      spring() {
+        f('repost');
+      },
+      memory() {
+        f('bookmark');
+      },
+      magnet() {
+        f('follow');
+      },
+      wifi() {
+        f('mute');
+      },
+      check() {
+        f('block');
+      },
+      take() {
+        f('bolt');
+      },
+      main() {
+        g.scale(1.25, 1.25);
+        bird(g, mine(), -1, 9, 0, 0.05);
+      },
+      facts() {
+        f('note');
+      },
+      farm() {
+        f('like');
+      },
+      paid() {
+        g.scale(2.3, 2.3);
+        coin(g, 0, 0, 0);
+      },
+      second() {
+        g.scale(0.95, 0.95);
+        g.globalAlpha = 0.5;
+        bird(g, mine(), -14, 9, 0, 0.05);
+        g.globalAlpha = 1;
+        bird(g, mine(), 8, 12, 0, 0.05);
+      },
+      net() {
+        f('quote');
+      },
+    })[k]();
+  };
+  let askedAt = 0;
+  function askCard() {
+    /* the world waits while you choose */
+    state = 'pick';
+    askedAt = clock;
+    held.clear();
+    lean();
+    jump(world, false);
+    const l = world.choice;
+    $('cHint').textContent = thumbs() ? 'Tap a card' : 'Press 1, 2 or 3, or click a card';
+    $('cards').replaceChildren(
+      ...l.map((k, i) => {
+        const c = CARDS[k],
+          b = document.createElement('button'),
+          p = document.createElement('canvas'),
+          d = document.createElement('div'),
+          n = document.createElement('b'),
+          r = document.createElement('em'),
+          t = document.createElement('span');
+        b.className = 'pc r' + c.rar;
+        b.id = 'pc-' + i;
+        b.style.animationDelay = i * 0.07 + 's';
+        p.width = p.height = 192;
+        const g = p.getContext('2d');
+        g.scale(3, 3);
+        g.translate(32, 32);
+        cardIcon(g, k);
+        const have = world.perk[k] || 0;
+        r.textContent = RARE[c.rar] + (have ? `, level ${have + 1}` : '');
+        n.textContent = c.name;
+        t.textContent = c.say;
+        d.append(r, n, t);
+        b.append(p, d);
+        b.onclick = () => takeCard(i);
+        return b;
+      }),
+    );
+    show('hud', 'choose');
+  }
+  function takeCard(i) {
+    if (state !== 'pick' || !world.choice?.[i] || clock - askedAt < 0.35) return;
+    pick(world, i);
+    state = 'count';
+    count = 1;
+    if (banner) banner.t = 0;
+    document.activeElement?.blur();
+    show('hud');
+  }
+  let still = 0;
+  function happen() {
+    /* sounds, sparks and shakes for what the rules just did */
+    for (const e of world.ev) {
+      if (!mute) play(e);
+      show2(e);
+      const b = world.birds[0],
+        Y = VH - (b.y + 13 - world.cam),
+        d = mine(),
+        burst = (n, c) => {
+          for (let i = 0; i < n; i++)
+            feathers.push({
+              a: b.x,
+              b: Y,
+              u: Math.random() * 260 - 130,
+              v: -Math.random() * 150,
+              t: 0,
+              s: Math.random() * 8 - 4,
+              c: c[i % c.length],
+            });
+        };
+      if (e === 'hit') {
+        shake = 1;
+        flash = 0.16;
+        burst(12, d.col);
+      }
+      if (e === 'ouch') {
+        shake = 0.6;
+        burst(8, d.col);
+      }
+      if (HUE[e]) burst(10, [HUE[e], '#fff']);
+      if (e === 'ghosted' && lastDm) flown = { d: lastDm, t: 0 };
+      if (e === 'combo' || e === 'thread') burst(18, ['#ffd34d', '#ff5a70', '#7cc4ff']);
+      if (e === 'mega') {
+        shake = 1;
+        flash = 0.12;
+        burst(40, ['#ffd34d', '#ff5a70', '#7cc4ff', '#3ee08f', '#ff7ae3']);
+      }
+      if (e === 'over' || e === 'oops') {
+        shake = 1;
+        burst(24, ['#ff3b5c', '#fff']);
+      }
+      if (e === 'stomp') burst(8, ['#ff3b5c', '#fff']);
+    }
+    world.ev.length = 0;
   }
   function tick(now) {
     requestAnimationFrame(tick);
@@ -5547,13 +9663,24 @@
       lean();
     }
     if (state === 'play' || state === 'fall' || state === 'over') {
-      acc += Math.min(dt, 0.05);
+      if (freeze > 0) freeze -= dt;
+      else {
+        const k = slow > 0 ? 0.35 : 1;
+        slow = Math.max(0, slow - dt);
+        acc += Math.min(dt, 0.05) * k;
+      }
+      squash = Math.max(0, squash - dt * 3.4);
       while (acc >= DT) {
         acc -= DT;
         if (state !== 'play') continue;
         keep(world);
         if (world.ghost) keep(world.ghost);
         step(world);
+        if (world.choice) {
+          askCard();
+          acc = 0;
+          break;
+        }
         if (finished(world)) {
           state = 'fall';
           acc = 0;
@@ -5563,47 +9690,12 @@
           break;
         }
       }
-      for (const e of world.ev) {
-        play(e);
-        const b = world.birds[0],
-          Y = VH - (b.y + 13 - world.cam),
-          d = mine(),
-          burst = (n, c) => {
-            for (let i = 0; i < n; i++)
-              feathers.push({
-                a: b.x,
-                b: Y,
-                u: Math.random() * 260 - 130,
-                v: -Math.random() * 150,
-                t: 0,
-                s: Math.random() * 8 - 4,
-                c: c[i % c.length],
-              });
-          };
-        if (e === 'hit') {
-          shake = 1;
-          flash = 0.16;
-          burst(12, d.col);
-        }
-        if (e === 'ouch') {
-          shake = 0.6;
-          burst(8, d.col);
-        }
-        if (HUE[e]) burst(10, [HUE[e], '#fff']);
-        if (e === 'ghosted' && lastDm) flown = { d: lastDm, t: 0 };
-        if (e === 'combo' || e === 'thread') burst(18, ['#ffd34d', '#ff5a70', '#7cc4ff']);
-        if (e === 'mega') {
-          shake = 1;
-          flash = 0.12;
-          burst(40, ['#ffd34d', '#ff5a70', '#7cc4ff', '#3ee08f', '#ff7ae3']);
-        }
-        if (e === 'over' || e === 'oops') {
-          shake = 1;
-          burst(24, ['#ff3b5c', '#fff']);
-        }
-        if (e === 'stomp') burst(8, ['#ff3b5c', '#fff']);
-      }
-      world.ev.length = 0;
+      happen();
+    }
+    music();
+    if (state === 'over') {
+      if ($('sharing').hidden) drawSlot(dt);
+      if (clock - overAt > 0.4 && ++still % 12) return;
     }
     if (world) between(world, state === 'play' ? Math.min(1, acc / DT) : 1, dt, () => draw(dt));
     else draw(dt);
@@ -5656,7 +9748,9 @@
         ? runs.map((q, i) => ({
             me: i === 0,
             bird: BIRDS.find((b) => b.id === q.c) || BIRDS[0],
-            name: q.at ? new Date(q.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Earlier',
+            name: q.at
+              ? new Date(q.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+              : 'Earlier',
             end: q.n,
           }))
         : top
@@ -5684,7 +9778,8 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 9000);
       },
     }; /* any ordinary web page */
-    $('shSave').hidden = !files;
+    $('shSave').hidden =
+      !files && !!window.claude && !touchShare(new File(['a'], 'a.png', { type: 'image/png' }));
     if (files) $('shPicCopy').hidden = true;
   })();
   function label(t, a, b, size, fill, wide = 999) {
@@ -5740,6 +9835,7 @@
       const when = (q.day ? 'Daily' : 'Classic') + (px ? ' ' : ' \u00b7 ') + day,
         stats = q.posts
           ? `${q.posts} post${q.posts > 1 ? 's' : ''} climbed` +
+            (q.bosses ? `, ${q.bosses} boss${q.bosses > 1 ? 'es' : ''} beaten` : '') +
             (q.combo > 3 ? `, combo x${q.combo}` : '') +
             (q.ghosted ? `, ${q.ghosted} DM${q.ghosted > 1 ? 's' : ''} ghosted` : '')
           : 'points, hopping on AI slop';
@@ -5749,7 +9845,8 @@
       } else {
         label(save.nick, 72, 32, 18, ink, 136);
         tick1(x, 72 + x.measureText(save.nick).width + 12, 31.5, 7);
-        label(when, 72, 52, 13.5, grey);
+        if (save.wear.title) label(save.wear.title, 72, 51, 13.5, '#8a3bd0', 150);
+        else label(when, 72, 52, 13.5, grey);
       }
       const d = String(q.n).length,
         z = px ? [72, 72, 64, 48, 38, 32][d] || 28 : [84, 84, 84, 76, 64, 52][d] || 44;
@@ -5774,9 +9871,20 @@
       MARKS.like(x, 40, 0);
       x.restore();
       if (px) words(q.top ? 'Best' : 'Nice', 144, 204, 14, '#ff6b86');
-      else label(q.top ? 'High score' : 'Nice run', 123, 204.5, 13.5, '#d3214a');
+      else
+        label(
+          [q.top ? 'High score' : 'Nice run', q.diff ? DIFFS[q.diff].name : '', save.wear.title ? when : '']
+            .filter(Boolean)
+            .join(', '),
+          123,
+          204.5,
+          13.5,
+          '#d3214a',
+          158,
+        );
+      if (!px) ringOn(x, 42, 40, 21.5);
       flyer(mine(), px ? 300 : 298, 96, -0.12, 0.05, false, px ? 3 : 3.3);
-      words(GAME, px ? 330 : 328, 204, px ? 14 : 22, '#ffd34d');
+      words('Slopper', px ? 330 : 328, 204, px ? 14 : 22, '#ffd34d');
       if (px) {
         o.imageSmoothingEnabled = false;
         o.drawImage(small, 0, 0, 1200, 675);
@@ -5791,7 +9899,9 @@
    copies the picture and opens X with the words ready, and the picture is pasted into the post. */
   const canCopy = () => !!(window.ClipboardItem && navigator.clipboard?.write);
   const HINT = () =>
-    canCopy() ? 'X opens with your text. Just paste the picture in.' : 'Hold the picture to save it, then add it to your post.';
+    canCopy()
+      ? 'X opens with your text. Just paste the picture in.'
+      : 'Hold the picture to save it, then add it to your post.';
   function pack(q) {
     /* the picture, the words and the X link of one result */
     const c = scoreCard(q),
@@ -5809,7 +9919,8 @@
       }, 'image/png'),
     );
     me.src = c.toDataURL('image/png');
-    me.href = 'https://x.com/intent/tweet?text=' + encodeURIComponent(me.text) + '&url=' + encodeURIComponent(LINK);
+    me.href =
+      'https://x.com/intent/tweet?text=' + encodeURIComponent(me.text) + '&url=' + encodeURIComponent(LINK);
     return me;
   }
   function copyPic(me, note, ok) {
@@ -5824,31 +9935,24 @@
           note.textContent = ok;
         },
         () => {
-          note.textContent = 'The picture could not be copied here. Hold it to save it, then add it to your post.';
+          note.textContent =
+            'The picture could not be copied here. Hold it to save it, then add it to your post.';
         },
       );
     } catch {
       note.textContent = 'Hold the picture to save it, then add it to your post.';
     }
   }
-  const savePic = (me, note) => {
-    if (me.png)
-      files.save({ filename: `${GAME.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${me.n}.png`, data: me.png }).then(
-        () => {
-          note.textContent = 'Picture saved.';
-        },
-        (e) => {
-          if (e?.code !== 'declined') note.textContent = 'The picture cannot be saved here. Hold it to save it.';
-        },
-      );
-  };
   let endCard = null;
   function showCard() {
     endCard = pack(result);
     $('oPic').src = endCard.src;
     $('oPic').alt = `${GAME} card for ${save.nick}: ${result.n} points`;
     $('oX').href = endCard.href;
-    $('oHint').textContent = 'Tap the picture to save it or change the name.';
+    $('oHint').textContent =
+      reel && canFilm() && !film?.bad
+        ? 'Tap the picture for a video of it, or to change the name.'
+        : 'Tap the picture to change the name.';
   }
   $('oX').onclick = () => copyPic(endCard, $('oHint'), 'Picture copied. Paste it into your post.');
   $('oCard').onclick = () => openShare(result, 'oCard');
@@ -5860,6 +9964,7 @@
     $('shPicCopy').textContent = 'Copy picture';
     $('shPicCopy').hidden = !!files || !canCopy();
     $('shNote').textContent = HINT();
+    startFilm();
     $('sharing').hidden = false;
     $('sharing').firstElementChild.scrollTop = 0;
     $('shX').focus({ preventScroll: true });
@@ -5871,6 +9976,10 @@
     $('shPost').href = shared.href;
   }
   function closeShare() {
+    if (film && !film.blob) {
+      film.stop = true;
+      film = null;
+    }
     $('sharing').hidden = true;
     if (state === 'over') showCard();
     $(shared.from).focus({ preventScroll: true });
@@ -5878,7 +9987,14 @@
   $('shX').onclick = closeShare;
   $('shPost').onclick = () => copyPic(shared, $('shNote'), 'Picture copied. Paste it into your post.');
   $('shPicCopy').onclick = () => copyPic(shared, $('shNote'), 'Picture copied.');
-  $('shSave').onclick = () => savePic(shared, $('shNote'));
+  $('shSave').onclick = () => {
+    const m = shared;
+    (m.png ? Promise.resolve(m.png) : m.soon).then((b) =>
+      keepPic(b, `slopper-${m.n}.png`, (t) => {
+        $('shNote').textContent = t || 'Hold the picture to save it.';
+      }),
+    );
+  };
 
   /* ---------- Install as a desktop app, where the Claude desktop app offers it ---------- */
   (async () => {
@@ -5936,7 +10052,7 @@
     if (state === 'play') {
       const Y = (e.clientY / innerHeight) * VH,
         X = (e.clientX / innerWidth) * VW - OX,
-        q = keyBoxes.find((q) => X > q.x - 6 && X < q.x + q.w + 6 && Y > q.y - 8 && Y < q.y + q.h + 14);
+        q = keyBoxes.find((q) => Math.hypot(X - q.x, Y - q.y) < q.r);
       if (q) {
         q.f(world);
         return;
@@ -5956,9 +10072,9 @@
     const q = held.get(e.pointerId);
     if (!q) return;
     const m = e.clientX - q.a;
-    if (Math.abs(m) > 16) {
+    if (Math.abs(m) > 11) {
       const d = Math.sign(m);
-      q.a = e.clientX - d * 16;
+      q.a = e.clientX - d * 11;
       if (d !== q.d) {
         q.d = d;
         lean();
@@ -5981,7 +10097,7 @@
   for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, wake, { passive: true });
   cv.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('contextmenu', (e) => {
-    if (!['shPic', 'oPic'].includes(e.target.id)) e.preventDefault();
+    if (!['shPic', 'oPic', 'pcPic'].includes(e.target.id)) e.preventDefault();
   });
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   addEventListener('keydown', (e) => {
@@ -5990,16 +10106,28 @@
       if (e.code === 'Escape') closeShare();
       return;
     }
+    if (!$('pic').hidden) {
+      if (e.code === 'Escape') $('pcX').click();
+      return;
+    }
+    if (state === 'pick') {
+      const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      if (n >= 0) takeCard(n);
+      if (n >= 0 || (UP.includes(e.code) && !e.target.closest?.('button'))) e.preventDefault();
+      return;
+    }
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (buying) endBuy(false);
       else if (state === 'paused') resume();
       else if (!$('look').hidden) closeLook();
-      else if (['birds', 'settings', 'board'].some((i) => !$(i).hidden)) home();
+      else if (['birds', 'settings', 'board', 'quests', 'ach'].some((i) => !$(i).hidden)) home();
       else pause();
       return;
     }
     if (state === 'play' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      const f = { KeyS: spend, KeyB: pin, KeyG: (w) => w.dm && ghost(w), ArrowDown: ghost }[e.code];
+      const f = { KeyQ: ultimate, KeyS: spend, KeyB: pin, KeyG: (w) => w.dm && ghost(w), ArrowDown: ghost }[
+        e.code
+      ];
       if (f) {
         e.preventDefault();
         f(world);
@@ -6123,7 +10251,7 @@
     $('toLook').focus({ preventScroll: true });
   };
   $('toLook').onclick = () => {
-    save.bird = 'crab';
+    save.bird = seen = 'crab';
     store();
     paintLook();
     show('look');
@@ -6202,7 +10330,7 @@
     if (!b) return;
     if (yes && !save.owned.includes(b.id) && b.cost <= purse()) {
       save.owned.push(b.id);
-      save.bird = b.id;
+      save.bird = seen = b.id;
       play('coin');
       store();
       paint();
@@ -6211,21 +10339,93 @@
   }
   $('buyYes').onclick = () => endBuy(true);
   $('buyNo').onclick = () => endBuy(false);
+  let seen = '';
+  function looking() {
+    return seen || save.bird;
+  }
+  function paintHero() {
+    const b = BIRDS.find((k) => k.id === looking()) || BIRDS[0],
+      h = HERO[b.id],
+      own = save.owned.includes(b.id),
+      g = $('mePic').getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const f = g.createRadialGradient(240, 190, 20, 240, 190, 300);
+    f.addColorStop(0, '#5a49b8');
+    f.addColorStop(1, '#1a1240');
+    g.fillStyle = f;
+    g.fillRect(0, 0, 480, 400);
+    g.save();
+    g.translate(240, 200);
+    g.globalAlpha = 0.16;
+    g.fillStyle = b.col[0];
+    for (let i = 0; i < 14; i++) {
+      const u = (i * TAU) / 14;
+      poly(
+        g,
+        b.col[0],
+        0,
+        0,
+        Math.cos(u) * 340,
+        Math.sin(u) * 340,
+        Math.cos(u + 0.22) * 340,
+        Math.sin(u + 0.22) * 340,
+      );
+    }
+    g.restore();
+    g.fillStyle = '#0f0928';
+    g.beginPath();
+    g.ellipse(240, 352, 128, 24, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = '#d99a1f';
+    g.beginPath();
+    g.ellipse(240, 342, 120, 20, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = '#3a2a80';
+    g.beginPath();
+    g.ellipse(240, 339, 108, 15, 0, 0, TAU);
+    g.fill();
+    g.scale(8, 8);
+    bird(g, b, 28.5, 34, 0, 0.05);
+    $('hName').textContent = b.name;
+    $('hRole').textContent = h.role;
+    $('hLine').textContent = h.line;
+    $('hUlt').innerHTML = '<b></b> <span></span>';
+    $('hUlt').firstElementChild.textContent = h.ult + '.';
+    $('hUlt').lastElementChild.textContent = h.say;
+    const go = $('hGo'),
+      can = own || (!b.goal && b.cost <= purse());
+    go.disabled = !can || b.id === save.bird;
+    go.textContent =
+      b.id === save.bird
+        ? 'Playing'
+        : own
+          ? 'Choose'
+          : b.goal
+            ? `Score ${b.goal.toLocaleString('en')}`
+            : (can ? 'Buy for ' : '') + b.cost + (can ? '' : ' coins');
+    $('toLook').hidden = b.id !== 'crab';
+  }
   $('flock').onclick = (e) => {
     const t = e.target.closest('[data-b]');
     if (!t) return;
-    const b = BIRDS.find((k) => k.id === t.dataset.b);
+    seen = t.dataset.b;
+    paint();
+    $('birds').firstElementChild.scrollTo({ top: 0, behavior: 'smooth' });
+    $('b-' + seen).focus({ preventScroll: true });
+  };
+  $('hGo').onclick = () => {
+    const b = BIRDS.find((k) => k.id === looking());
     if (!save.owned.includes(b.id)) {
-      if (!b.goal && b.cost <= purse()) askBuy(b);
+      askBuy(b);
       return;
     }
     save.bird = b.id;
+    play('pick');
     store();
     paint();
     $('b-' + b.id).focus({ preventScroll: true });
   };
   const go = () => {
-    $('pauseBtn').textContent = 'Pause';
     ready();
   };
   $('again').onclick = go;
@@ -6249,7 +10449,27 @@
   $('home').onclick = $('quit').onclick = home;
   $('pauseBtn').onclick = pause;
   $('resume').onclick = resume;
+  $('toAch').onclick = () => {
+    paintAch();
+    show('ach');
+    $('ach').firstElementChild.scrollTop = 0;
+  };
+  $('oSave').onclick = () => {
+    if (endCard)
+      (endCard.png ? Promise.resolve(endCard.png) : endCard.soon).then((b) =>
+        keepPic(b, `slopper-${endCard.n}.png`, (t, left) => {
+          if (left) showPic({ name: 'Your score card' }, left, $('oSave'));
+          else if (t) hush(t);
+        }),
+      );
+  };
+  $('shFilm').onclick = saveFilm;
+  $('toQuests').onclick = () => {
+    paintQuests();
+    show('quests');
+  };
   $('meBtn').onclick = $('toBirds').onclick = () => {
+    seen = save.bird;
     paint();
     show('birds');
   };
@@ -6259,11 +10479,20 @@
   };
   for (const b of document.querySelectorAll('.back')) b.onclick = home;
   $('autoRow').hidden = thumbs();
-  for (const k of ['retro', 'sound', 'calm', 'bold', 'auto'])
+  $('getApp').hidden = !thumbs();
+  $('diffs').onclick = (e) => {
+    const b = e.target.closest('[data-d]');
+    if (!b) return;
+    save.set.diff = +b.dataset.d;
+    play('pick');
+    store();
+    paint();
+    $('d-' + save.set.diff).focus({ preventScroll: true });
+  };
+  for (const k of ['sound', 'music', 'calm', 'bold', 'auto'])
     $('s-' + k).onchange = (e) => {
       save.set[k] = e.target.checked;
       store();
-      if (k === 'retro') resize();
     };
 
   document.addEventListener('visibilitychange', () => {
@@ -6285,14 +10514,16 @@
   usePic();
   requestAnimationFrame(tick);
   Promise.all(
-    ['16px "Press Start 2P"', '500 16px "Libre Franklin"', '16px "Titan One"', '700 16px "Libre Franklin"'].map((f) =>
-      document.fonts?.load(f),
-    ),
+    [
+      '16px "Press Start 2P"',
+      '500 16px "Libre Franklin"',
+      '16px "Titan One"',
+      '700 16px "Libre Franklin"',
+    ].map((f) => document.fonts?.load(f)),
   )
     .then(() => {
       art = {};
       drawn.clear();
-      rows.clear();
       paint();
     })
     .catch(() => {});

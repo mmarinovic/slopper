@@ -1,18 +1,18 @@
-# Slopper
+# Slopper: Overlord Rising
 
-**An arcade jumping game about climbing a timeline of AI slop.**
+**An arcade climbing game about a timeline of AI slop.**
 
-You hop from post to post. The Slop Overlord climbs after you. Every post is somebody announcing that everything has changed.
+You climb from post to post. The Slop Overlord climbs after you. Every post is somebody announcing that everything has changed.
 
-![A run on a wide screen, with the Slop Overlord below](docs/play.png)
+![A fight with the Reply King on a wide screen](docs/play.png)
 
 ## Play
 
-**[Play Slopper in your browser](https://claude.ai/artifact/Sm1LxVvBHtakwTFi3Yeand)**, free, on a computer or a phone.
+**[Play at slopper.fun](https://slopper.fun)**, free, on a computer or a phone.
 
 To run it yourself, download the repository and open `index.html`. There is nothing to install and nothing to build.
 
-To host your own copy, put the files on any static host. On GitHub, go to Settings, then Pages, and choose the `main` branch.
+To host your own copy, put the files on any static host. Before you do, change the slopper.fun address and the X account in the `<head>` of `index.html`.
 
 ## Controls
 
@@ -20,14 +20,26 @@ To host your own copy, put the files on any static host. On GitHub, go to Settin
 |---|---|---|
 | Run | Left and right arrows, or A and D | Hold the left or right side of the screen |
 | Jump | Space (hold it to keep jumping) | Automatic |
+| Use your super | Q | Tap your character's button |
+| Save your spot, with a Bookmark | B | Tap **Bookmark** |
 | Spend Seed Round money | S | Tap **Spend** |
-| Bookmark a post | B | Tap **Bookmark** |
 | Ghost a DM | G | Tap the DM |
-| Pause | P or Esc | Tap **Pause** |
+| Pick a power card | 1, 2 or 3 | Tap the card |
+| Pause | P or Esc | Tap the pause button |
 
 The faster you run, the higher you jump. Skip posts to build a combo.
 
 If you don't want to press Space, turn on "Jump by yourself" in Settings.
+
+## The climb
+
+- **Five acts**, each with its own painted world and a boss at the end: The Reply King, The Funnel Baron, The Hype Hydra, The Algorithm and The Feed Titan. Grab lightning bolts and chain combos to hit them. After the fifth, they come back harder.
+- **A super for every character.** Climbing charges it.
+- **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
+- **Normal, Heroic and Mythic**, in Settings. Harder climbs pay more points.
+- **52 achievements** that unlock titles, picture frames and trails.
+- **Daily quests** and player levels.
+- **Play of the Game**: a replay of your best moment after each run. Tap your score card to save it as a video.
 
 ## What's in the feed
 
@@ -46,8 +58,6 @@ A **Bookmark** is rare. Save a post with it, and when you die you go back to tha
 
 ### Meme power-ups
 
-![Zerg It: a swarm of tiny copies of you](docs/zerg.png)
-
 | Power-up | What it does |
 |---|---|
 | Zerg It! | A swarm of tiny copies of you eats its way up |
@@ -59,20 +69,18 @@ A **Bookmark** is rare. Save a post with it, and when you die you go back to tha
 
 ## Modes
 
-- **Classic**: a new timeline every game.
-- **Daily**: the same timeline all day, with a ghost of your best run. The course depends on the size of your window.
+- **Play**: a new climb every time.
+- **Daily climb**: the same timeline all day, with a ghost of your best run. The course depends on the size of your window.
 
 There are 14 characters to unlock. You can also build your own or use your own picture. Progress and pictures stay in your browser.
 
-![The menu, a run and a Seed Round on a phone](docs/phone.png)
-
-After a run you get a score card to share:
-
-<img src="docs/card.png" width="500" alt="Score card with 1086 points">
+![The menu, a boss fight and the power cards on a phone](docs/phone.png)
 
 ## Code
 
-Plain HTML, CSS and JavaScript on one canvas, with no libraries. All the art is drawn in code and all the sounds are made in code. Only the fonts load from Google Fonts.
+Plain HTML, CSS and JavaScript on one canvas, with no build step. All the art is drawn in code, and all the sounds and music are made in code.
+
+Two things load from elsewhere: the fonts, from Google Fonts, and [Mediabunny](https://mediabunny.dev), from jsDelivr, which writes the video when you open the share panel. The website counts visits with Vercel Web Analytics; on any other host that script is missing and nothing is counted.
 
 | File | What's in it |
 |---|---|
