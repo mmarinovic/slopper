@@ -127,9 +127,7 @@
       .textContent.trim()
       .split('\n')
       .map((l) => l.split('|').map((q) => q.trim()));
-  const DMS = LINES('dms'),
-    AGAIN = LINES('nags').map((q) => q[0]),
-    STAIRS = LINES('steps'),
+  const STAIRS = LINES('steps'),
     STORY = LINES('story').map((q) => q[0]),
     BARKS = LINES('barks').map((q) => q[0]);
   let STEPW = 190;
@@ -237,7 +235,8 @@
       said: {},
       act: 0,
       boss: null,
-      nextBoss: 26,
+      nextBoss: FIRST,
+      stomps: 0,
       bosses: 0,
       bolts: [],
       drops: [],
@@ -264,10 +263,6 @@
       bark: 0,
       barks: shuffled(BARKS.length, seed ^ 0x2222),
       pops: [],
-      dm: null,
-      dmAt: 0,
-      dms: 0,
-      ghosted: 0,
       birds: [mkBird()],
       ghost: null,
       ev: [],
@@ -569,24 +564,7 @@
     pop(w, 'Bought: ' + BUYS[(w.seed + m.n * 3 + m.ate++) % BUYS.length], W / 2, 1, '#3ee08f', 19, true);
     w.ev.push('spend');
   }
-  function ghost(w) {
-    if (w.mega?.k === 'seed') {
-      spend(w);
-      return;
-    }
-    /* a tap on a sales message: more points for a quick one */
-    const b = w.birds[0],
-      d = w.dm;
-    if (!d || !b.alive) return;
-    const n = w.tick - d.from < 150 ? 30 : w.tick - d.from < 300 ? 20 : 10;
-    b.flaps.push(w.tick * 16 + 3);
-    w.dm = null;
-    w.ghosted++;
-    points(w, n);
-    w.ev.push('ghosted');
-    pop(w, `Ghosted +${worth(w, n)}`, W / 2, 0, '#ffd34d', 20, true);
-  }
-  /* The run is saved as a list: tick * 16, plus what happened: 0 to 2 steer, 3 ghost or spend, 4 and 5 jump down and up, 6 bookmark, 7 super, 8 to 10 the card you chose. */
+  /* The run is saved as a list: tick * 16, plus what happened: 0 to 2 steer, 3 spend, 4 and 5 jump down and up, 6 bookmark, 7 super, 8 to 10 the card you chose. */
   const replay = (w, f) => {
     while (w.at < f.length && Math.floor(f[w.at] / 16) === w.tick) {
       const k = f[w.at++] % 16;
@@ -595,7 +573,7 @@
         : k === 7
           ? ultimate(w)
           : k === 3
-            ? ghost(w)
+            ? spend(w)
             : k === 6
               ? pin(w)
               : k > 3
@@ -642,7 +620,6 @@
     endCombo(w);
     w.mark = null;
     w.mega = null;
-    w.dm = w.after = null;
     for (const q of w.posts)
       if (q.kind !== 'fake') {
         q.gone = false;
@@ -814,8 +791,6 @@
       y: k === 'seed' ? 0 : b.y - 30,
       buds: [],
     };
-    w.dm = null;
-    w.after = null;
     points(w, 50);
     w.ev.push('mega', k);
     if (k === 'back') hop(w, 1480);
@@ -1309,24 +1284,6 @@
       }
     }
     /* sales messages cover part of the screen for a while */
-    if (w.dm && w.tick > w.dm.end) {
-      const d = w.dm;
-      w.dm = null;
-      w.after = d.again < 2 ? { n: d.n, again: d.again + 1, at: w.tick + 260 } : null;
-    } /* ignored: it writes again, twice at most */
-    if (w.after && w.tick > w.after.at && !w.dm) {
-      w.dm = { n: w.after.n, again: w.after.again, end: w.tick + 500, from: w.tick };
-      w.after = null;
-      w.ev.push('dm');
-      w.dmAt = w.tick + 1300;
-    }
-    if (b.high >= 18 && !w.dm && !w.after && !w.mega && !w.boss && w.tick > w.dmAt) {
-      if (w.dmAt) {
-        w.dm = { n: (w.seed + (w.dms += 1) * 7) % DMS.length, again: 0, end: w.tick + 500, from: w.tick };
-        w.ev.push('dm');
-        w.dmAt = w.tick + 1500 + (w.tick % 700);
-      } else w.dmAt = w.tick + 500;
-    }
     /* the screen follows the player up; the Overlord climbs on his own and is never far behind */
     w.cam = Math.max(w.cam, b.y - 330);
     if (!w.on.mute) w.line += pace(w) * (w.tick < w.reading ? 0.35 : 1) * DT;
@@ -1715,6 +1672,8 @@
     b.hurt = Math.max(b.hurt, 1);
     w.ev.push('pick');
   }
+  const FIRST = 45,
+    GAP = 80; /* posts to climb before the first boss, and between bosses */
   const BOSSY = FULL - 142; /* how far above the bottom of the screen a boss floats */
   function hitBoss(w, n) {
     const B = w.boss,
@@ -1768,7 +1727,6 @@
           stun: 0,
           dead: 0,
         };
-        w.dm = w.after = null;
         w.ev.push('boss');
       }
       return;
@@ -1779,14 +1737,13 @@
       if (B.fled) B.h += 3;
       if (B.dead > 150 && !w.mega) {
         w.act++;
-        w.nextBoss = b.high + 42 + Math.min(18, w.act * 4);
+        w.nextBoss = b.high + GAP + Math.min(30, w.act * 10);
         if (!B.fled) {
           w.choice = deal(w);
           if (!w.choice.length) w.choice = null;
           if (has(w, 'check')) w.shield = true;
         }
         w.boss = null;
-        w.dmAt = Math.max(w.dmAt, w.tick + 500);
         w.ev.push('act');
       }
       return;
@@ -2126,8 +2083,17 @@
       () => bits('heroes'),
       'title:the Whole Group Chat',
     ],
-    [4, 'dm10', 'Left on Read', 'Ghost 10 sales DMs', 10, 10, () => L('ghosts'), 'title:the Unavailable'],
-    [4, 'dm100', 'New Phone, Who Dis', 'Ghost 100 sales DMs', 40, 100, () => L('ghosts'), 'trail:ghosts'],
+    [
+      4,
+      'note10',
+      'Added Context',
+      'Pick up 10 Community Notes',
+      10,
+      10,
+      () => L('notes'),
+      'title:the Fact Checker',
+    ],
+    [4, 'mute40', 'Do Not Disturb', 'Pick up 40 Mutes', 40, 40, () => L('mutes'), 'trail:ghosts'],
     [
       4,
       'th5',
@@ -2158,9 +2124,9 @@
       5,
       'my5',
       'Slop Slayer',
-      'Beat all 5 bosses in one Mythic run',
+      'Beat 3 bosses in one Mythic run',
       100,
-      5,
+      3,
       (w) => (w.diff === 2 ? w.bosses : 0),
       'title:Slop Slayer',
     ],
@@ -2242,8 +2208,10 @@
   }
   function tally(e, w) {
     /* from what happens in a run to numbers */
-    if (e === 'stomp') count1('stomp');
-    else if (e === 'block') count1('block');
+    if (e === 'stomp') {
+      w.stomps++;
+      count1('stomp');
+    } else if (e === 'block') count1('block');
     else if (e === 'thread') count1('threads');
     else if (e === 'open') count1('more');
     else if (e === 'rewind' || e === 'second') count1('back');
@@ -2251,6 +2219,8 @@
     else if (e === 'boss') tale.ouch = 0;
     else if (e === 'ouch') tale.ouch = 1;
     else if (e === 'grass') count1('grass');
+    else if (e === 'note') count1('notes');
+    else if (e === 'mute') count1('mutes');
     else if (e === 'bossdown') {
       const B = w.boss;
       count1('bosses');
@@ -2265,7 +2235,6 @@
     if (m >= 0 && w.mega?.k === e) mark1('memes', m);
     if (e !== 'flap' && e !== 'big' && e !== 'coin') {
       tale.ults = w.ults;
-      tale.ghosts = w.ghosted;
       tale.coins = w.coins;
       tale.posts = w.birds[0].high;
       earn(w);
@@ -2276,7 +2245,6 @@
     if (!w || w.kept) return;
     w.kept = true;
     tale.ults = w.ults;
-    tale.ghosts = w.ghosted;
     tale.coins = w.coins;
     tale.posts = w.birds[0].high;
     if (!w.birds[0].alive) {
@@ -2295,7 +2263,7 @@
     earn(w);
     store();
   }
-  const TOP = () => banner || dmBox;
+  const TOP = () => banner;
   function drawToast(w, dt) {
     /* one at a time, and never over a boss fight or a message */
     const q = toasts[0];
@@ -2786,9 +2754,9 @@
   /* ---------- Quests of the day, and levels ---------- */
   const QUESTS = [
     { say: (n) => `Climb ${n} posts`, n: [80, 120, 160], of: (w) => w.birds[0].high },
-    { say: (n) => `Beat ${n} boss${n > 1 ? 'es' : ''}`, n: [1, 2, 3], of: (w) => w.bosses },
+    { say: (n) => `Beat ${n} boss${n > 1 ? 'es' : ''}`, n: [1, 1, 2], of: (w) => w.bosses },
     { say: (n) => `Reach combo x${n} in one run`, n: [8, 12, 16], of: (w) => w.best, top: true },
-    { say: (n) => `Ghost ${n} sales DMs`, n: [3, 5, 7], of: (w) => w.ghosted },
+    { say: (n) => `Stomp ${n} reply guys`, n: [4, 6, 8], of: (w) => w.stomps },
     { say: (n) => `Collect ${n} coins`, n: [30, 45, 60], of: (w) => w.coins },
     { say: (n) => `Use your super ${n} times`, n: [2, 3, 5], of: (w) => w.ults },
   ];
@@ -2991,9 +2959,6 @@
     pew() {
       tone('square', 900, 500, 0.06, 0.035);
     },
-    dm() {
-      run('sine', [988, 1319], 0.11, 0.14, 0.13);
-    },
     near() {
       tone('sine', 78, 46, 0.16, 0.22);
       tone('sine', 70, 42, 0.14, 0.16, 0.17);
@@ -3049,10 +3014,6 @@
     gulp() {
       tone('sine', 420, 60, 0.35, 0.2);
       tone('sawtooth', 120, 40, 0.6, 0.08, 0.18);
-    },
-    ghosted() {
-      tone('sine', 900, 200, 0.22, 0.13);
-      tone('triangle', 1200, 300, 0.2, 0.06, 0.05);
     },
     thread() {
       run('square', [523, 659, 784, 1047, 1319], 0.07, 0.14, 0.05);
@@ -3466,7 +3427,7 @@
     menuWorld = null;
     world = null;
   }
-  const VER = () => 4e4 + W + (byHand() ? 0.5 : 0);
+  const VER = () => 5e4 + W + (byHand() ? 0.5 : 0);
   let sized = '';
   function resize() {
     if (state !== 'over') widen();
@@ -5577,7 +5538,7 @@
       x.restore();
     }
     if (state === 'play') {
-      if (clock > lord.next && !w.dm) {
+      if (clock > lord.next) {
         const l = n > 0.5 ? CLOSE : TAUNTS;
         lord.say = l[lord.n++ % l.length];
         lord.at = clock;
@@ -7260,7 +7221,6 @@
     feathers = [];
     lead = 0;
     held.clear();
-    flown = null;
     $('hint').firstElementChild.textContent = world.ghost
       ? 'The faint one is your best run today'
       : world.hand
@@ -7380,7 +7340,6 @@
         combo: w.best,
         bosses: w.bosses,
         diff: w.diff,
-        ghosted: w.bosses ? 0 : w.ghosted,
         from: 'oCard',
       };
       store();
@@ -7614,9 +7573,6 @@
       headH,
       lord,
       banner,
-      dmBox,
-      lastDm,
-      flown,
       squash,
       punch,
       shownN,
@@ -7659,9 +7615,6 @@
         headH,
         lord,
         banner,
-        dmBox,
-        lastDm,
-        flown,
         squash,
         punch,
         shownN,
@@ -7723,9 +7676,6 @@
         headH: 52,
         lord: { near: 0, bite: 0, say: '', at: -9, next: 1e9, n: 0, blink: 2, beat: 0, ate: false },
         banner: null,
-        dmBox: null,
-        lastDm: null,
-        flown: null,
         squash: 0,
         punch: 0,
         shownN: 0,
@@ -8364,7 +8314,7 @@
       ready(n, INK);
       ready(n, '#7cc4ff');
     }
-    for (const t of ['x', '+', ...TIERS.map((q) => q[1] + ' +'), 'COMBO +', 'Ghosted +']) ready(t, '#ffd34d');
+    for (const t of ['x', '+', ...TIERS.map((q) => q[1] + ' +'), 'COMBO +']) ready(t, '#ffd34d');
     ready('Combo x', INK);
     ready('Show more! +', '#7cc4ff');
     for (const k in ACTS) chores.push(() => line(ACTS[k].say, 18, '#fff'));
@@ -8423,7 +8373,7 @@
     } else pace1.was = 0;
   }
   /* The title picture: your hero on a post, and the Overlord coming up behind the buttons. */
-  const stage = { cam: 0, line: 0, dm: null },
+  const stage = { cam: 0, line: 0 },
     star0 = { alive: true, x: 0, y: 0 };
   let hopAt = 0;
   function keyArt(dt) {
@@ -8676,9 +8626,6 @@
     x.fillStyle = c;
     x.fillText(t, a, b);
   }
-  let dmBox = null,
-    lastDm = null,
-    flown = null; /* where the sales message is on the screen, and the one flying off */
   /* ---------- How the meme power-ups look ---------- */
   function megaIcon(g, k) {
     /* 0,0 is the middle; about 30 wide */
@@ -9286,61 +9233,6 @@
   }
   function hud(w, px, dt) {
     const b = w.birds[0];
-    const all = W,
-      inbox = (d, t, out, dx, tilt) => {
-        const W = Math.min(all, 560),
-          k = Math.min(1, t * 4, out * 4),
-          [who, first] = DMS[d.n],
-          msg = d.again ? AGAIN[(d.n + d.again * 3) % AGAIN.length] : first,
-          l = folded(msg, 12, W - 84),
-          h = 36 + l.length * 15.5,
-          y = headH + 14 - (1 - k) * 120;
-        x.save();
-        x.translate(all / 2 + dx, y + h / 2);
-        x.rotate(tilt);
-        x.translate(-W / 2, -h / 2);
-        const card = (g) =>
-          onto(g, () => {
-            x.fillStyle = 'rgba(0,0,0,.4)';
-            box(x, 10, 4, W - 20, h, px ? 0 : 14);
-            x.fillStyle = '#fff';
-            box(x, 10, 0, W - 20, h, px ? 0 : 14);
-            avatar(x, 38, 24, 14, {
-              c: SHADES[d.n % SHADES.length],
-              n: d.n,
-              face: /Bot|AI/.test(who) ? 'robot' : 'grin',
-            });
-            say(x, px, who, 62, 15.5, 11.5, 800, INK);
-            x.fillStyle = INK;
-            box(x, W - 92, 5, 75, 21, px ? 0 : 10.5);
-            say(x, px, thumbs() ? 'Tap to ghost' : 'G to ghost', W - 54.5, 16, 9.6, 800, '#fff', {
-              al: 'center',
-            });
-            l.forEach((q, i) => say(x, px, q, 62, 33.5 + i * 15.5, 12, 400, INK, { room: W - 80 }));
-          });
-        px
-          ? card(x)
-          : x.drawImage(
-              note('d' + who + msg + W + S, () => sheet(W, h + 6, card)),
-              0,
-              0,
-              W,
-              h + 6,
-            );
-        x.restore();
-        return { y, h };
-      };
-    dmBox = null;
-    if (w.dm) {
-      const d = w.dm;
-      flown = null;
-      dmBox = inbox(d, (w.tick - d.from) / 120, (d.end - w.tick) / 120, 0, 0);
-      lastDm = d;
-    } else if (flown) {
-      flown.t += dt;
-      if (flown.t < 0.45) inbox(flown.d, 9, 9, flown.t * flown.t * 2400, flown.t * 0.9);
-      else flown = null;
-    }
     x.fillStyle = art.head ??= (() => {
       const f = x.createLinearGradient(0, 0, 0, headH);
       f.addColorStop(0, '#120c2c');
@@ -9388,7 +9280,7 @@
       }
       a += 28;
     }
-    if (w.combo >= 4 && !w.boss && !w.dm && !banner && !toasts[0]?.t) {
+    if (w.combo >= 4 && !w.boss && !banner && !toasts[0]?.t) {
       const v = Math.max(0, (w.comboEnd - w.tick) / 270),
         t = `Combo x${w.combo}`;
       let c = 26;
@@ -9397,7 +9289,7 @@
         c += Math.ceil(x.measureText(t).width);
       } else for (const q of chunks(t)) c += inked(q, SOFT(25), 25, INK, 2).adv * 0.6;
       const X = w.boss ? 8 : (W - c) / 2,
-        Y = headH + (w.dm ? 96 : 15) + (w.mega ? 36 : 0) + (w.boss ? 40 : 0);
+        Y = headH + 15 + (w.mega ? 36 : 0) + (w.boss ? 40 : 0);
       bar(X, Y, c, 26, '#ffd34d');
       if (px) say(x, px, t, W / 2, Y + 13.5, 15, 800, INK, { al: 'center' });
       else spell(t, X + c / 2, Y + 13.5, SOFT(25), 25, INK, 0.6, false);
@@ -9737,11 +9629,6 @@
             'Solid. Each new one pays 10 points.',
           ],
           [
-            shot({ kind: 'fake', p: plainPost, w: PLAINW, h: tall(plainPost) }, 0.88),
-            'A fake post',
-            'No blue check after the name. It breaks under you.',
-          ],
-          [
             shot({ kind: 'more', text: '', w: 190, h: 24 }, 0.58),
             'Show more',
             'Throws you up high. 20 points.',
@@ -9793,20 +9680,9 @@
             'They shoot replies at you. Land on one from above for 25 points.',
           ],
           [
-            round((g) => {
-              g.fillStyle = '#fff';
-              box(g, -44, -20, 88, 40, 10);
-              avatar(g, -28, 0, 10, POSTS[plainPost][0]);
-              g.fillStyle = INK;
-              box(g, -10, -10, 48, 20, 10);
-              g.font = '800 11px "Libre Franklin",sans-serif';
-              g.fillStyle = '#fff';
-              g.textAlign = 'center';
-              g.textBaseline = 'middle';
-              g.fillText('Ghost', 14, 0.5);
-            }),
-            'Sales messages',
-            `They cover your view. ${key ? 'Press G' : 'Tap'} to ghost them. Faster pays more.`,
+            shot({ kind: 'fake', p: plainPost, w: PLAINW, h: tall(plainPost) }, 0.88),
+            'A fake post',
+            'No blue check after the name. It breaks under you.',
           ],
         ],
       ],
@@ -10013,7 +9889,6 @@
         burst(8, d.col);
       }
       if (HUE[e]) burst(10, [HUE[e], '#fff']);
-      if (e === 'ghosted' && lastDm) flown = { d: lastDm, t: 0 };
       if (e === 'combo' || e === 'thread') burst(18, ['#ffd34d', '#ff5a70', '#7cc4ff']);
       if (e === 'mega') {
         shake = 1;
@@ -10217,8 +10092,7 @@
         stats = q.posts
           ? `${q.posts} post${q.posts > 1 ? 's' : ''} climbed` +
             (q.bosses ? `, ${q.bosses} boss${q.bosses > 1 ? 'es' : ''} beaten` : '') +
-            (q.combo > 3 ? `, combo x${q.combo}` : '') +
-            (q.ghosted ? `, ${q.ghosted} DM${q.ghosted > 1 ? 's' : ''} ghosted` : '')
+            (q.combo > 3 ? `, combo x${q.combo}` : '')
           : 'points, hopping on AI slop';
       if (px) {
         words(save.nick.slice(0, 14), 72 + Math.min(14, save.nick.length) * 4, 33, 14, '#ffffff');
@@ -10421,15 +10295,6 @@
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     wake();
-    if (state === 'play' && dmBox) {
-      const Y = (e.clientY / innerHeight) * VH,
-        X = (e.clientX / innerWidth) * VW - OX;
-      if (X > 0 && X < W && Y > dmBox.y - 4 && Y < dmBox.y + dmBox.h + 10) {
-        ghost(world);
-        dmBox = null;
-        return;
-      }
-    }
     if (state === 'play') {
       const Y = (e.clientY / innerHeight) * VH,
         X = (e.clientX / innerWidth) * VW - OX,
@@ -10507,9 +10372,7 @@
       return;
     }
     if (state === 'play' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      const f = { KeyQ: ultimate, KeyS: spend, KeyB: pin, KeyG: (w) => w.dm && ghost(w), ArrowDown: ghost }[
-        e.code
-      ];
+      const f = { KeyQ: ultimate, KeyS: spend, KeyB: pin, ArrowDown: spend }[e.code];
       if (f) {
         e.preventDefault();
         f(world);
@@ -10530,7 +10393,7 @@
     }
     if (e.code === 'Space' && state === 'play') {
       e.preventDefault();
-      ghost(world);
+      spend(world);
       return;
     }
     if (!UP.includes(e.code) || e.target.closest?.('button,input')) return;

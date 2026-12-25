@@ -23,7 +23,6 @@ To host your own copy, put the files on any static host. Before you do, change t
 | Use your super | Q | Tap your character's button |
 | Save your spot, with a Bookmark | B | Tap **Bookmark** |
 | Spend Seed Round money | S | Tap **Spend** |
-| Ghost a DM | G | Tap the DM |
 | Pick a power card | 1, 2 or 3 | Tap the card |
 | Pause | P or Esc | Tap the pause button |
 
@@ -49,7 +48,6 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 - **Fake posts** that crumble when you land on them. A Community Note shows you which ones.
 - **Show more**, which opens the post and launches you.
 - **Reply guys** who shoot hot takes at you. Jump on them to ratio them.
-- **DMs** that cover the screen until you ghost them.
 - **Two AI agents** who get engaged, marry and have children, told one post at a time as you climb.
 
 ### Actions
@@ -86,7 +84,7 @@ Two things load from elsewhere: the fonts, from Google Fonts, and [Mediabunny](h
 
 | File | What's in it |
 |---|---|
-| `index.html` | The page, and all the words: posts, DMs, threads and hot takes |
+| `index.html` | The page, and all the words: posts, threads and hot takes |
 | `game.js` | The rules, drawing, sound, menus and sharing |
 | `style.css` | The menus |
 
