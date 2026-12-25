@@ -217,7 +217,7 @@
       stood: null,
       markDue: 26 + (seed % 8),
       cam: -150,
-      line: -150 + PEEK,
+      line: -150 + extra(save.set.diff, 'peek'),
       posts: [{ i: 0, kind: 'start', x: 0, w: W, h: 84, top: 14, vx: 0, fall: 0, gone: false }],
       row: 0,
       top: 14,
@@ -443,7 +443,10 @@
         });
       }
       add({ kind: 'post', p, x, w: cw, h, top: w.top });
-      if (i > 14 && r() < Math.min(0.4, 0.12 + i * 0.002)) {
+      if (
+        (i > 14 && r() < Math.min(0.4, 0.12 + i * 0.002)) ||
+        (i > DIFFS[w.diff].foe && hash2(w.seed + i * 29) % 100 < extra(w.diff, 'guys'))
+      ) {
         const left = x + cw / 2 > W / 2;
         w.foes.push({
           x: wide ? Math.max(26, Math.min(W - 26, left ? x - 70 : x + cw + 70)) : left ? 26 : W - 26,
@@ -665,7 +668,7 @@
     b.hurt = 240;
     b.row = m.i;
     w.cam = m.top - 230;
-    w.line = w.cam + PEEK;
+    w.line = w.cam + peek(w);
     w.on.mute = Math.max(w.on.mute, 300);
     w.ev.push('rewind');
     pop(w, 'Back at your bookmark', W / 2, 1, '#7cc4ff', 20, true);
@@ -860,7 +863,7 @@
       pop(w, `It deleted ${n} posts. Oops.`, W / 2, 1, '#ff7ae3', 18, true);
     }
     if (m.k === 'grass') {
-      w.line = w.cam + PEEK;
+      w.line = w.cam + peek(w);
       b.y = Math.max(b.y, w.line + 120);
       hop(w, 1080);
       pop(w, 'Back online. Sorry.', W / 2, 1, '#8be04e', 18, true);
@@ -1070,7 +1073,8 @@
     }
     leap(w);
   }
-  const PEEK = 64; /* how much of the Overlord always shows */
+  const extra = (d, k) => (W > 400 ? DIFFS[0][k] + (DIFFS[d][k] - DIFFS[0][k]) * 0.4 : DIFFS[d][k]),
+    peek = (w) => extra(w.diff, 'peek'); /* how much of the Overlord always shows */
   const pace = (w) =>
     w.birds[0].high < 3
       ? 0
@@ -1079,11 +1083,11 @@
         (w.boss ? 0.6 : 1) *
         DIFFS[w.diff].pace *
         (twist(w) === 2 ? 1.15 : 1) *
-        Math.min(235, 30 + w.birds[0].high * 0.72) *
+        Math.min(235, extra(w.diff, 'from') + w.birds[0].high * 0.72) *
         (W > 400 ? 0.8 : 1); /* how fast the Overlord climbs */
   function step(w) {
     const b = w.birds[0];
-    w.tick++;
+    if (!w.tick++) w.line = w.cam + peek(w);
     while (w.top < w.cam + 1500) addRow(w);
     const low = Math.min(w.cam - 160, w.mark ? w.mark.top - 320 : 1e9);
     while (w.posts[0] && w.posts[0].top < low) w.posts.shift();
@@ -1326,7 +1330,7 @@
     /* the screen follows the player up; the Overlord climbs on his own and is never far behind */
     w.cam = Math.max(w.cam, b.y - 330);
     if (!w.on.mute) w.line += pace(w) * (w.tick < w.reading ? 0.35 : 1) * DT;
-    w.line = Math.max(w.line, w.cam + PEEK);
+    w.line = Math.max(w.line, w.cam + peek(w));
     if (w.net > 0) w.net--;
     else if (has(w, 'net') && b.y < w.line + 18 && b.vy < 0) {
       w.net = 1800;
@@ -1357,29 +1361,50 @@
   /* ---------- Acts, bosses, supers and power cards. All of it is part of the rules, so nothing here may use Math.random. ---------- */
   const ACTNAMES = ['The Timeline', 'The Reply Caves', 'The Funnel Works', 'The Cloud', 'The Singularity'],
     ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  /* pace: how much faster he climbs. from: his speed at the start. peek: how much of him always shows. guys: extra reply guys, in percent of posts, from post number foe on */
   const DIFFS = [
-    { name: 'Normal', say: 'The game as it is meant to be.', pace: 1, hp: 1, wait: 1, pay: 1 },
-    {
-      name: 'Heroic',
-      say: 'A faster Overlord and tougher bosses. Points count 1.5 times.',
-      pace: 1.18,
-      hp: 1.3,
-      wait: 0.85,
-      pay: 1.5,
-    },
-    {
-      name: 'Mythic',
-      say: 'All of that, and a new twist in every act. Points count double.',
-      pace: 1.32,
-      hp: 1.6,
-      wait: 0.7,
-      pay: 2,
-    },
-  ];
+      {
+        name: 'Normal',
+        pace: 1,
+        hp: 1,
+        wait: 1,
+        pay: 1,
+        from: 30,
+        peek: 64,
+        foe: 14,
+        guys: 0,
+        shows: ['Slow', 'Few', 'Normal', 'x1', 'None'],
+      },
+      {
+        name: 'Heroic',
+        pace: 1.18,
+        hp: 1.3,
+        wait: 0.85,
+        pay: 1.5,
+        from: 50,
+        peek: 90,
+        foe: 6,
+        guys: 12,
+        shows: ['Fast', 'More', '+30%', 'x1.5', 'None'],
+      },
+      {
+        name: 'Mythic',
+        pace: 1.32,
+        hp: 1.6,
+        wait: 0.7,
+        pay: 2,
+        from: 64,
+        peek: 114,
+        foe: 3,
+        guys: 18,
+        shows: ['Fastest', 'Many', '+60%', 'x2', 'Yes'],
+      },
+    ],
+    SHOWS = ['Overlord', 'Reply guys', 'Boss health', 'Points', 'Twists'];
   const TWISTS = [
-      ['Falling Posts', 'A post falls after you use it'],
-      ['Reply Storm', 'Reply guys post twice as fast'],
-      ['Doomscroll', 'The Overlord climbs faster'],
+      ['Falling Posts', 'posts fall after you use them'],
+      ['Reply Storm', 'reply guys shoot twice as fast'],
+      ['Doomscroll', 'the Overlord climbs even faster'],
     ],
     twist = (w) => (w.diff === 2 ? hash2(w.seed + w.act * 13) % 3 : -1);
   const BOSSES = [
@@ -1617,7 +1642,7 @@
         mega('seed');
       },
       mochi() {
-        w.line = w.cam + PEEK;
+        w.line = w.cam + peek(w);
         w.fx.slow = 1200;
         hop(w, 1010);
       },
@@ -2715,6 +2740,7 @@
       if (HERO[s.daily?.hero] && save.daily.day === s.daily.day) {
         save.daily.hero = s.daily.hero;
         save.daily.diff = s.daily.diff | 0;
+        save.daily.r = s.daily.r | 0;
       }
       if (s.me) save.me = cleanMe(s.me);
       if (save.owned.includes(s.bird)) save.bird = s.bird;
@@ -4377,6 +4403,9 @@
       if (z < 16 || x.measureText(t).width + z * 0.5 < W - 20) return gold(t, z);
     }
   };
+  const actLine = (t) => (world.diff ? DIFFS[world.diff].name + ', ' : '') + t,
+    rule = (w) =>
+      w.diff === 1 ? 'The Overlord is faster and closer' : w.diff ? TWISTS[twist(w)].join(': ') : '';
   function drawBanner(dt) {
     if (!banner || state === 'pick' || state === 'paused') return;
     banner.t += dt;
@@ -4387,8 +4416,9 @@
       return;
     }
     const k = ease(s / 0.22) * ease((L - s) / 0.3),
-      y = headH + 104,
-      h = 104 * k;
+      y = headH + (banner.sub ? 113 : 104),
+      h = (banner.sub ? 122 : 104) * k,
+      up = banner.sub ? 9 : 0;
     x.fillStyle = 'rgba(10,5,24,.72)';
     x.fillRect(0, y - h / 2, W, h);
     x.fillStyle = '#f0b03a';
@@ -4399,8 +4429,9 @@
       z = save.set.calm ? 1 : 1 + Math.max(0, 0.24 - s) * 2.4,
       m = save.set.calm ? 0 : (s - L / 2) * 7;
     x.globalAlpha = k;
-    tag(banner.small, W / 2 - m, y - 31, 15, banner.c || '#ffe9a8');
-    x.drawImage(c, W / 2 + m - (c.w * z) / 2, y + 13 - (c.h * z) / 2, c.w * z, c.h * z);
+    tag(banner.small, W / 2 - m, y - 31 - up, 15, banner.c || '#ffe9a8');
+    if (banner.sub) tag(banner.sub, W / 2, y + 43, 14.5, '#fff');
+    x.drawImage(c, W / 2 + m - (c.w * z) / 2, y + 13 - up - (c.h * z) / 2, c.w * z, c.h * z);
     x.globalAlpha = 1;
   }
   function drawShout(w) {
@@ -5278,14 +5309,23 @@
       [690, 118, 24, 11],
     ].filter(([a, , r]) => Math.abs(a) + r < W / 2 - 44);
   const MOUTH = 200;
+  const SLIMES = [
+      ['#b6ff3c', '#8a35f0', '#4f1aa6', '#1d0a45', '#a45cff', '#7a2fe0', '#6a26cc', '#ff3b5c'],
+      ['#6df3ff', '#e63cb4', '#8f1c8c', '#33083c', '#ff7ad6', '#c02b9c', '#b3289a', '#ff3b5c'],
+      ['#ff9a2e', '#e8283f', '#8a0f32', '#2b0414', '#ff6a5a', '#b81a34', '#b01c36', '#ffffff'],
+    ],
+    ooze = () =>
+      SLIMES[
+        world ? world.diff : save.set.diff
+      ]; /* slime, body from top to bottom, hand, arm, eyelid, slime when he is near */
   function lordHead() {
-    return (art.lord ??= sheet(W, 820, (g) => {
+    return (art['lord' + ooze()[0]] ??= sheet(W, 820, (g) => {
       const c = W / 2,
         r = rng(8),
         f = g.createLinearGradient(0, 0, 0, 420);
-      f.addColorStop(0, '#8a35f0');
-      f.addColorStop(0.5, '#4f1aa6');
-      f.addColorStop(1, '#1d0a45');
+      f.addColorStop(0, ooze()[1]);
+      f.addColorStop(0.5, ooze()[2]);
+      f.addColorStop(1, ooze()[3]);
       g.fillStyle = f;
       g.fillRect(0, 8, W, 812);
       g.fillStyle = 'rgba(255,255,255,.1)';
@@ -5322,7 +5362,7 @@
           g.fillRect(-w / 2 + 15, -h / 2 + y, w * k, 3);
         g.restore();
       }
-      g.fillStyle = '#b6ff3c';
+      g.fillStyle = ooze()[0];
       for (let a = 8; a < W; a += 34) {
         const X = a + r() * 16,
           l = 16 + r() * 34;
@@ -5357,10 +5397,10 @@
     }));
   }
   function hand() {
-    return (art.hand ??= sheet(70, 76, (g) => {
+    return (art['hand' + ooze()[0]] ??= sheet(70, 76, (g) => {
       /* six fingers, naturally */
       g.lineCap = 'round';
-      g.strokeStyle = '#a45cff';
+      g.strokeStyle = ooze()[4];
       g.lineWidth = 10;
       for (let i = 0; i < 6; i++) {
         const a = 11 + i * 9.4,
@@ -5369,14 +5409,14 @@
         g.moveTo(35 + (a - 35) * 0.6, 52);
         g.lineTo(a, l + 12);
         g.stroke();
-        g.fillStyle = '#b6ff3c';
+        g.fillStyle = ooze()[0];
         g.beginPath();
         g.moveTo(a - 4, l + 9);
         g.lineTo(a, l - 4);
         g.lineTo(a + 4, l + 9);
         g.fill();
       }
-      g.fillStyle = '#a45cff';
+      g.fillStyle = ooze()[4];
       g.beginPath();
       g.ellipse(35, 58, 24, 17, 0, 0, TAU);
       g.fill();
@@ -5433,7 +5473,7 @@
     /* the edge that catches you */
     const step = W / Math.round(W / 15),
       off = calm ? 0 : (clock * (14 + n * 46)) % step;
-    x.fillStyle = n > 0.5 && Math.sin(clock * 13) > 0 ? '#ff3b5c' : '#b6ff3c';
+    x.fillStyle = n > 0.5 && Math.sin(clock * 13) > 0 ? ooze()[7] : ooze()[0];
     x.beginPath();
     x.moveTo(-step * 2, L + 15);
     for (let a = -step * 2 + off; a < W + step * 2; a += step) {
@@ -5457,7 +5497,7 @@
         A = X + (dx / d) * m,
         B = Y + (dy / d) * m;
       if (shut && i % 2 === 0) {
-        x.fillStyle = '#6a26cc';
+        x.fillStyle = ooze()[6];
         dot(x, X, Y, r + 0.8);
         x.strokeStyle = '#2a0f5c';
         x.lineWidth = 2.4;
@@ -5466,7 +5506,7 @@
         x.stroke();
         return;
       }
-      x.fillStyle = i ? '#8a35f0' : '#ff2d50';
+      x.fillStyle = i ? ooze()[1] : '#ff2d50';
       dot(x, A, B, p * (1 + n * 0.2));
       x.fillStyle = '#14051f';
       x.beginPath();
@@ -5478,7 +5518,7 @@
       x.beginPath();
       x.arc(X, Y, r + 1, 0, TAU);
       x.clip();
-      x.fillStyle = '#4f1aa6';
+      x.fillStyle = ooze()[2];
       x.translate(X, Y - r);
       x.rotate(i ? (a < 0 ? 0.34 : -0.34) : 0);
       x.fillRect(-r * 1.6, -r, r * 3.2, r * (1.5 - n * 0.35));
@@ -5500,7 +5540,7 @@
       x.closePath();
       x.fillStyle = '#2a0618';
       x.fill();
-      x.strokeStyle = '#b6ff3c';
+      x.strokeStyle = ooze()[0];
       x.lineWidth = 3;
       x.stroke();
       x.clip();
@@ -5566,7 +5606,7 @@
         a = rx + (gx - rx) * k * (1 - off),
         e = ry + (gy - ry) * k * (1 - off);
       if (k > 0) {
-        x.strokeStyle = '#7a2fe0';
+        x.strokeStyle = ooze()[5];
         x.lineWidth = 17;
         x.lineCap = 'round';
         x.beginPath();
@@ -7175,7 +7215,13 @@
     world.day = day;
     world.hand = byHand();
     while (world.top < 1400) addRow(world);
-    if (mode === 'daily' && save.daily.day === day && save.daily.best > 0 && save.daily.v === VER()) {
+    if (
+      mode === 'daily' &&
+      save.daily.day === day &&
+      save.daily.best > 0 &&
+      save.daily.v === VER() &&
+      (!save.daily.diff || save.daily.r === 2)
+    ) {
       const g = (world.ghost = mkWorld(mode, seed));
       g.hand = world.hand;
       g.hero = save.daily.hero || 'crab';
@@ -7187,10 +7233,11 @@
     scene = mode === 'daily' ? [0, 1, 3][seed % 3] : Math.random() < 0.65 ? 0 : 1;
     state = 'ready';
     banner = {
-      small: 'Act I' + (twist(world) < 0 ? '' : ', ' + TWISTS[twist(world)][0]),
+      small: actLine('Act I'),
       big: ACTNAMES[0],
+      sub: rule(world),
       t: 0,
-      len: 2.1,
+      len: world.diff ? 3.4 : 2.1,
     };
     shownN = 0;
     freeze = slow = squash = 0;
@@ -7283,7 +7330,8 @@
       if (n > old) {
         title = 'New best!';
         save.best[mode] = Math.max(n, save.best[mode] || 0);
-        if (day) save.daily = { day: w.day, best: n, flaps: b.flaps, v: VER(), hero: w.hero, diff: w.diff };
+        if (day)
+          save.daily = { day: w.day, best: n, flaps: b.flaps, v: VER(), hero: w.hero, diff: w.diff, r: 2 };
       }
       let place = 0;
       if (runs && n > 0) {
@@ -7456,12 +7504,24 @@
       bird(g, b, 34, 33.5, 0, 0.05);
     });
     paintHero();
-    $('diffs').innerHTML = DIFFS.map(
-      (d, i) =>
-        `<button id="d-${i}" data-d="${i}" class="d${i}" aria-pressed="${i === save.set.diff}"><canvas width="96" height="96"></canvas>${d.name}</button>`,
-    ).join('');
+    $('diffs').innerHTML =
+      '<span></span>' +
+      DIFFS.map(
+        (d, i) =>
+          `<button id="d-${i}" data-d="${i}" class="d${i}" aria-pressed="${i === save.set.diff}" aria-label="${d.name}. ${SHOWS.map((t, k) => t + ': ' + d.shows[k]).join(', ')}"><canvas width="96" height="96"></canvas>${d.name}</button>`,
+      ).join('') +
+      SHOWS.map(
+        (t, k) =>
+          `<span>${t}</span>` +
+          DIFFS.map((d, i) => `<b class="${i === save.set.diff ? 'on' : ''}">${d.shows[k]}</b>`).join(''),
+      ).join('');
     DIFFS.forEach((d, i) => crest($('d-' + i).firstElementChild.getContext('2d'), i));
-    $('diffSay').textContent = DIFFS[save.set.diff].say;
+    $('diffSay').innerHTML =
+      '<b>Mythic twists</b> Each act has one: ' +
+      TWISTS.map(([n, t]) => `${n} (${t})`)
+        .join(', ')
+        .replace(/, (?=[^,]*$)/, ' or ') +
+      '.';
     for (const k in save.set) {
       const e = $('s-' + k);
       if (e) e.checked = save.set[k];
@@ -9492,10 +9552,11 @@
       delete art['sc' + ((a + 4) % 5)];
       flash = 0.2;
       banner = {
-        small: 'Act ' + (ROMAN[a] || a + 1) + (twist(world) < 0 ? '' : ', ' + TWISTS[twist(world)][0]),
+        sub: twist(world) < 0 ? '' : rule(world),
+        small: actLine('Act ' + (ROMAN[a] || a + 1)),
         big: a < 5 ? ACTNAMES[a] : ACTNAMES[a % 5] + ' again',
         t: world.choice ? -0.1 : 0,
-        len: 2.1,
+        len: twist(world) < 0 ? 2.1 : 3.2,
       };
     }
     if (e === 'second' || e === 'net') {

@@ -1726,3 +1726,61 @@ input:checked {
     font-size: 15px;
   }
 }
+#diffs {
+  grid-template-columns: 74px repeat(3, minmax(0, 1fr));
+  gap: 0 6px;
+  align-items: center;
+}
+#diffs button {
+  margin-bottom: 5px;
+  font-size: 15px;
+  padding-inline: 0;
+}
+#diffs span,
+#diffs > b {
+  font-size: 14px;
+  line-height: 1.25;
+  padding: 5px 0;
+  border-top: 1px solid #33286f;
+  margin: 0 -3px;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+}
+#diffs span {
+  color: #cfc4f2;
+}
+#diffs span:first-child {
+  border: 0;
+}
+#diffs > b {
+  text-align: center;
+  color: #a99ae0;
+  font-weight: 700;
+}
+#diffs > b.on {
+  color: #ffe9a8;
+  background: rgba(240, 176, 58, 0.13);
+}
+#diffSay {
+  font-size: 14px;
+  min-height: 0;
+  border-top: 1px solid #33286f;
+  color: #cfc4f2;
+}
+#diffSay b {
+  color: #ffe9a8;
+}
+@media (max-width: 350px) {
+  #diffs {
+    grid-template-columns: 62px repeat(3, minmax(0, 1fr));
+    gap: 0 4px;
+  }
+  #diffs button {
+    font-size: 12.5px;
+  }
+  #diffs span,
+  #diffs > b {
+    font-size: 13px;
+  }
+}

@@ -36,7 +36,7 @@ If you don't want to press Space, turn on "Jump by yourself" in Settings.
 - **Five acts**, each with its own painted world and a boss at the end: The Reply King, The Funnel Baron, The Hype Hydra, The Algorithm and The Feed Titan. Grab lightning bolts and chain combos to hit them. After the fifth, they come back harder.
 - **A super for every character.** Climbing charges it.
 - **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
-- **Normal, Heroic and Mythic**, in Settings. Harder climbs pay more points.
+- **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and points count 1.5 times. Mythic goes further, doubles your points and adds a twist to every act.
 - **52 achievements** that unlock titles, picture frames and trails.
 - **Daily quests** and player levels.
 - **Play of the Game**: a replay of your best moment after each run. Tap your score card to save it as a video.
