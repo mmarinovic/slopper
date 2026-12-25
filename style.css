@@ -263,6 +263,43 @@ button:active,
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.nav {
+  padding-bottom: 0;
+}
+.by {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  border-top: 1px solid var(--line);
+  padding-bottom: var(--b);
+  font-size: 14px;
+}
+.by a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mute);
+  text-decoration: none;
+}
+.out {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: inherit;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 13px;
+}
+.out small {
+  display: block;
+}
+.out::after {
+  content: '\2197';
+  margin-left: auto;
+  font-size: 20px;
+  color: var(--mute);
+}
 /* panels: a post in the middle, or a whole page with its title and X on top */
 .card {
   margin: auto;
