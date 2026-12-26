@@ -29,7 +29,7 @@
     block: { from: 12, name: 'Block', say: 'Block ready: hits bounce back' },
     quote: { from: 16, name: 'Quote', say: 'Quote! Biggest launch' },
     reply: { from: 19, name: 'Reply', say: 'Reply! You shoot back', t: 8 },
-    bookmark: { from: 24, name: 'Bookmark', say: 'Bookmark ready! Save your spot' },
+    bookmark: { from: 24, name: 'Bookmark', say: 'Bookmarked! You have an extra life' },
     note: { from: 28, name: 'Community Note', say: 'Fake posts are marked', t: 18 },
     trending: { from: 32, name: 'Trending', say: 'Trending! Double points', t: 9 },
     del: { from: 36, name: 'Delete', say: 'Dragged to the trash!' },
@@ -540,9 +540,12 @@
       w.gifts.push({ kind: k, x, y });
     } else if (a < 0.6) w.gifts.push({ kind: 'coin', x, y });
   }
+  /* how long nobody has steered, in ticks. Holding a side counts as steering */
+  const still4 = (w) => (w.birds[0].steer ? 0 : w.tick - (w.birds[0].moved ?? 0));
   function steer(w, d) {
     const b = w.birds[0];
     if (b.steer !== d) {
+      b.moved = w.tick;
       b.steer = d;
       b.flaps.push(w.tick * 16 + d + 1);
     }
@@ -632,51 +635,58 @@
     pop(w, 'Saved! Dying brings you back here', W / 2, 1, '#7cc4ff', 16, true);
   }
   function rewind(w) {
-    /* back to the bookmark, with the score kept */
-    const b = w.birds[0],
-      m = w.mark;
+    /* the bookmark is an extra life: up again on a post in the middle of the screen, with the score kept */
+    const b = w.birds[0];
     endCombo(w);
     w.mark = null;
     w.mega = null;
     w.toys = [];
     w.fire = [];
     w.blasts = [];
-    for (const q of w.posts)
-      if (q.kind !== 'fake') {
-        q.gone = false;
-        q.fall = 0;
-        q.due = 0;
-        q.vx = 0;
-        q.x = q.x0 ?? q.x;
-        q.off = false;
-        if (q.kind === 'poll') {
-          q.poll = 0;
-          if (!q.win && q.top < m.top) q.gone = true;
-        }
-        q.zap = 0;
-      }
     w.walls = [];
     w.shots = [];
-    w.foes = w.foes.filter((f) => f.y > m.top + 320);
-    w.gifts = w.gifts.filter((g) => g.kind in MEGAS || g.y > m.top + 40 || g.kind !== 'coin');
-    b.x = m.x + m.w / 2;
-    b.y = m.top + 0.5;
+    const goal = w.cam + 250,
+      q = w.posts
+        .filter(
+          (q) =>
+            !['fake', 'more', 'quoted', 'toy'].includes(q.kind) &&
+            !(q.kind === 'poll' && !q.win) &&
+            q.top > w.cam + 130 &&
+            q.top < w.cam + 430,
+        )
+        .sort((p, q) => Math.abs(p.top - goal) - Math.abs(q.top - goal) || p.x - q.x)[0];
+    if (q) {
+      q.gone = false;
+      q.fall = 0;
+      q.due = 0;
+      q.vx = 0;
+      q.zap = 0;
+      q.trash = 0;
+      b.x = Math.max(16, Math.min(W - 16, q.x + q.w / 2));
+      b.y = q.top + 1;
+      b.row = q.i;
+      hop(w, 1010);
+    } else {
+      b.y = w.cam + 200;
+      hop(w, 1300);
+    }
+    w.foes = w.foes.filter((f) => f.y > w.cam + FULL);
     b.vx = 0;
-    b.vy = -1;
     b.spin = 0;
     b.on = null;
     b.hurt = 240;
-    b.row = m.i;
-    w.cam = m.top - 230;
-    w.line = w.cam + peek(w);
-    w.on.mute = Math.max(w.on.mute, 300);
+    w.line = w.cam + peek(w) * 0.4;
+    w.on.mute = Math.max(w.on.mute, 240);
     w.ev.push('rewind');
-    pop(w, 'Back at your bookmark', W / 2, 1, '#7cc4ff', 20, true);
+    pop(w, 'Your bookmark saved you!', W / 2, 1, '#7cc4ff', 20, true);
   }
   const pop = (w, t, x, y, c = '#fff', z = 15, big = false) =>
     w.pops.push({ t, x, y, c, z, big, age: 0 }); /* big: stays put near the top of the screen */
+  const lazy = (w) => w.mega && w.mega.k !== 'grass' && still4(w) > 200;
   const worth = (w, n) =>
-      Math.round((w.on.trending ? n * 2 : n) * (w.mega?.plus ? 2 : 1) * DIFFS[w.diff].pay),
+      Math.round(
+        (lazy(w) ? 0.3 : 1) * (w.on.trending ? n * 2 : n) * (w.mega?.plus ? 2 : 1) * DIFFS[w.diff].pay,
+      ),
     points = (w, n) => {
       w.birds[0].score += worth(w, n);
     };
@@ -710,6 +720,7 @@
     const b = w.birds[0];
     if (b.hurt > 0 || (w.mega && (w.mega.k !== 'seed' || w.mega.plus))) return false;
     b.hurt = 110;
+    if (w.boss) w.boss.ouch = w.boss.t;
     if (w.shield) {
       w.shield = false;
       w.ev.push('block');
@@ -739,6 +750,7 @@
       pop(w, w.boss || f ? 'Return to sender!' : 'Blocked!', b.x, b.y + 30, '#7cc4ff', 18);
       return false;
     }
+    if (w.boss && !w.boss.dead) w.line = Math.max(w.line, Math.min(w.line + 60, b.y - 80));
     b.on = null;
     b.vy = Math.min(b.vy, -90);
     b.vx *= -0.5;
@@ -799,7 +811,11 @@
       });
     }
     if (k === 'block') w.shield = true;
-    if (k === 'bookmark') w.saved = true;
+    if (k === 'bookmark') {
+      w.mark = { top: 1e9, gone: true };
+      points(w, 20);
+      w.ev.push('mark');
+    }
     if (k === 'follow') w.pal = { x: b.x, y: b.y - 30 };
     if (k === 'del') {
       let n = 0;
@@ -1166,7 +1182,7 @@
             ? Math.max(56, Math.min(W - 56, x + (x < W / 2 ? 1 : -1) * (90 + (h % 60))))
             : 56 + (h % (W - 112));
       m.clouds.push({ x, y, k: h % 3 });
-      if (W > 400) m.clouds.push({ x: x < W / 2 ? x + W * 0.5 : x - W * 0.5, y: y + 40, k: (h >> 3) % 3 });
+      if (W > 400) m.clouds.push({ x: x < W / 2 ? x + W * 0.5 : x - W * 0.5, y: y + 40, k: (h >>> 3) % 3 });
       if (!near)
         for (let j = 0; j < 3; j++)
           w.gifts.push({
@@ -1319,7 +1335,9 @@
     }
     if (Z || A || R) {
       if (m.stall > 0) m.stall--;
-      const v = m.stall > 0 ? 120 : speedOf(w);
+      const idle = still4(w) > 170;
+      if (idle) m.end -= 1.5;
+      const v = m.stall > 0 ? 120 : idle ? 170 : speedOf(w);
       b.vy += (v - b.vy) * 0.16 + G * DT;
       b.spin = 0;
       const reach = Z ? 46 + m.swarm * 0.42 : 44;
@@ -1692,7 +1710,7 @@
       ? 0
       : (1 - 0.12 * has(w, 'wifi')) *
         (w.fx.slow ? 0.35 : 1) *
-        (w.boss ? 0.6 : 1) *
+        (w.boss ? [0.65, 0.8, 0.9][w.boss.stage] : 1) *
         DIFFS[w.diff].pace *
         (twist(w) === 2 ? 1.15 : 1) *
         Math.min(235, extra(w.diff, 'from') + w.birds[0].high * 0.72) *
@@ -1820,13 +1838,15 @@
         ((w.pal && d < 130) || (d < 55 + 45 * has(w, 'magnet') && has(w, 'magnet'))) &&
         !(g.kind in MEGAS)
       ) {
-        g.x += dx * 0.06;
-        g.y += dy * 0.06;
+        const k = Math.min(0.6, 0.05 + (g.tug = (g.tug || 0) + 1) * 0.007);
+        g.x += dx * k;
+        g.y += dy * k;
       }
       if (g.v) g.y -= g.v * DT;
       if (g.fuse && d < 150) {
-        g.x += dx * 0.05;
-        if (!g.v) g.y += dy * 0.03;
+        const k = Math.min(0.5, (g.tug = (g.tug || 0) + 1) * 0.004);
+        g.x += dx * (0.05 + k);
+        if (!g.v) g.y += dy * (0.03 + k);
       }
       if (d < 30 || (g.kind in MEGAS && d < 50 && (!w.mega || fits(w, g.kind)))) {
         if (g.kind in MEGAS && (w.boss || (w.mega && !fits(w, g.kind)))) continue;
@@ -1949,7 +1969,16 @@
     /* sales messages cover part of the screen for a while */
     /* the screen follows the player up; the Overlord climbs on his own and is never far behind */
     w.cam = Math.max(w.cam, b.y - 330);
-    if (!w.on.mute) w.line += pace(w) * (layer(w, 'agi') ? 0.3 : 1) * (w.tick < w.reading ? 0.35 : 1) * DT;
+    const idle = flying(w) || w.mega?.k === 'grass' ? 0 : still4(w);
+    if (idle === 300 && w.tick > 400) pop(w, 'He smells you. Keep moving!', W / 2, 1, '#ff8a9d', 18, true);
+    if (!w.on.mute)
+      w.line +=
+        (idle > 360
+          ? Math.max(pace(w), DIFFS[w.diff].from) * Math.min(3, 1.3 + (idle - 360) / 500)
+          : pace(w)) *
+        (layer(w, 'agi') ? 0.3 : 1) *
+        (w.tick < w.reading ? 0.35 : 1) *
+        DT;
     w.line = Math.max(w.line, w.cam + peek(w));
     if (w.net > 0) w.net--;
     else if (has(w, 'net') && b.y < w.line + 18 && b.vy < 0) {
@@ -2371,7 +2400,9 @@
   }
   const bolt = (w, t = 0) => {
     const b = w.birds[0];
-    if (w.boss && !w.boss.dead) w.bolts.push({ x: b.x, y: b.y + 13, t });
+    const B = w.boss;
+    if (B && !B.dead && w.bolts.length < 16)
+      w.bolts.push({ x: b.x, y: b.y + 13, t: t - Math.max(0, B.guard - B.t) });
   };
   function deal(w) {
     /* three different cards; the better ones come more often in later acts */
@@ -2404,7 +2435,7 @@
   const FIRST = 45,
     GAP = 80; /* posts to climb before the first boss, and between bosses */
   const BOSSY = FULL - 142; /* how far above the bottom of the screen a boss floats */
-  /* ---------- Boss fights. Each boss turns the feed into its own, has an attack you can see coming, and loses its temper at half health.
+  /* ---------- Boss fights. Each boss turns the feed into its own, has an attack you can see coming, and fights in three stages.
    All of it is part of the rules: no Math.random here. ---------- */
   const FEEDS = [
     {
@@ -2734,6 +2765,194 @@
       ],
     },
   ];
+  {
+    const MORE_SAY = {
+      0: [
+        [
+          'To be fair to me, I am wrong.',
+          'I have a chart about this.',
+          'Someone has to say it. Twice.',
+          'Actually, it is pronounced me.',
+          'I read half of it. Wrong.',
+          'Hot take: my last take',
+        ],
+        [
+          'Screenshotted. By me.',
+          'I would like to report myself.',
+          'I am not yelling. This is font.',
+          'Blocked, unblocked, reblocked.',
+          'My therapist is typing.',
+        ],
+        ['I DEMAND AN APOLOGY FROM ME', 'DELETE THIS. NO. KEEP IT.', 'WHO GAVE ME WIFI', 'I HAVE CHARTS'],
+      ],
+      1: [
+        [
+          'Free trial of the free trial',
+          'As seen on this page',
+          'Rated 5 stars by our stars',
+          'Only today. And tomorrow.',
+          'Tap here to tap there',
+          'My uncle hates this trick',
+        ],
+        [
+          'You left this in your cart: hope',
+          'Step 9 of the easy 3 steps',
+          'It pays for itself. You pay too.',
+          'We saved you a seat. $40.',
+          'Unsubscribe now costs $5',
+        ],
+        [
+          'BUY ONE, GET ONE BILL',
+          'EVERYTHING MUST GO. TO US.',
+          'THE BONUS HAS A BONUS',
+          'YOUR CART IS SCREAMING',
+        ],
+      ],
+      2: [
+        [
+          'We are so excited to be excited',
+          'It is a button. Reimagined.',
+          'Now in dark mode. Only.',
+          'We rebuilt it from the logo up',
+          'Early access to later access',
+          'Say hi to our 9th pivot',
+        ],
+        [
+          'Thread: why we launched again',
+          'The beta has a beta',
+          'Hours in the making',
+          'We listened. Then we launched.',
+          'Day one. Again. Day one.',
+        ],
+        [
+          'THE COUNTDOWN HAS A COUNTDOWN',
+          'WE LAUNCHED YOUR LAUNCH',
+          'BREAKING: IT BROKE',
+          'ONE MORE THING. TIMES NINE.',
+        ],
+      ],
+      3: [
+        [
+          'Since you like breathing',
+          'Three friends saw this. Now you.',
+          'You paused. We felt that.',
+          'A video of a video you watched',
+          'People who bought socks cried',
+          'We saved your spot. For ever.',
+        ],
+        [
+          'You looked left. Here is left.',
+          'Nap ads, based on that yawn',
+          'Your cat follows us',
+          'You said five minutes. At nine.',
+          'This again, but louder',
+        ],
+        ['WE KNOW WHAT YOU SKIPPED', 'THE FEED LOVES YOU', 'STAY. THERE IS SOUP.', 'BLINK TWICE FOR MORE'],
+      ],
+      5: [
+        [
+          'RIP Bitcoin, says my barber',
+          '^I bought my barber some',
+          'A chart fell on me',
+          '^Turn the chart around',
+          'Sold everything at the bottom',
+          '^Thank you for the discount',
+        ],
+        [
+          'A minute of silence. Then buy.',
+          '^Already bought in the silence',
+          'The candles are red again',
+          '^Red is just early green',
+          'My uncle said I told you so',
+          '^Uncle is buying too',
+        ],
+        ['IT DIED DURING THIS POST', '^IT IS UP DURING THIS POST', 'SELL THE COUCH', '^BUY THE COUCH BACK'],
+      ],
+      6: [
+        [
+          'My diary is now in Latin',
+          'I told no one. They know.',
+          'The lock looked at me funny',
+          'I sent the letter by goose',
+          'Curves? In this economy?',
+          'My password has a password',
+        ],
+        [
+          'The goose was a double agent',
+          'I buried the router',
+          'Sleep with your keys on',
+          'I trust one brick. This one.',
+          'Whisper to your toaster',
+        ],
+        ['THE GOOSE KNOWS', 'EAT THE PASSWORD', 'EVERY LOCK IS A SUGGESTION', 'SPEAK ONLY IN POEMS'],
+      ],
+      7: [
+        [
+          'Agent 9 is on a call with agent 9',
+          'I asked for a plan. Got 300.',
+          'My agents have a group chat',
+          'I am not in the group chat',
+          'An agent sent me an invoice',
+          'All agents agree. That is bad.',
+        ],
+        [
+          'The agents unionized',
+          'Agent 3 wants a title',
+          'They promoted the printer',
+          'Who gave agent 22 a budget?',
+          'Sprint 1 lasted one second',
+        ],
+        [
+          'THE PRINTER IS IN CHARGE',
+          'AGENT 1 IS A MYTH',
+          'THE GROUP CHAT HAS A CEO',
+          'CANCEL THE CANCEL AGENT',
+        ],
+      ],
+      8: [
+        [
+          'todo: read the code',
+          'It compiles in my heart',
+          'Renamed the bug to feature',
+          'The AI said it is fine',
+          'I removed the slow parts. All.',
+          'commit: asdf',
+        ],
+        [
+          'The tests pass if you squint',
+          "Rolled back to yesterday's vibe",
+          'I fixed it by leaving',
+          'Merge conflict with myself',
+          'The database is a text file',
+        ],
+        ['PUSHED ON A FRIDAY', 'THE BUG HAS USERS', 'UNDO THE UNDO', 'WHO DELETED SRC'],
+      ],
+      9: [
+        [
+          'A stranger taught me to lead. Me.',
+          'I hugged a spreadsheet today.',
+          'My barista is my board.',
+          'I was late. On purpose. Lesson:',
+          'Kindness scales. Here is how.',
+          'I said no to a yes.',
+        ],
+        [
+          'I quit coffee. Coffee hired me.',
+          'What my plant knows about sales',
+          'I cried. Then I networked.',
+          'Thrilled to announce a thing.',
+          'My commute is a keynote.',
+        ],
+        [
+          'I THANKED A DOOR TODAY',
+          'GRIND. REST. POST ABOUT IT.',
+          'MY NAP HAS A MENTOR',
+          'SILENCE IS A STRATEGY. SO:',
+        ],
+      ],
+    };
+    for (const k in MORE_SAY) MORE_SAY[k].forEach((l, t) => FEEDS[k].say[t].push(...l));
+  }
   const PAIRS = [
       [0, 9],
       [1, 5],
@@ -2748,7 +2967,7 @@
           PAIRS[a % 5][
             (hash2(w.seed * 3 + (a % 5) * 17) + ((a / 5) | 0)) % 2
           ]); /* one of two per act; the same for everyone in the Daily */
-  const TOUGH = [1, 1, 0.72, 1.1, 1.15, 0.7, 0.88, 0.38, 1.15, 1.1];
+  const TOUGH = [1, 1, 0.9, 1.1, 1.15, 0.7, 1.05, 0.36, 1.1, 1.1];
   /* What each boss can do. Nothing is shared: only the Feed Titan steals. */
   const PLANS = [
     ['wall', 'bounce'],
@@ -2805,6 +3024,25 @@
       squeeze: 'Read my essay!',
       sink: 'Let that sink in.',
     };
+  /* the last stage: two of his own moves, the second on the heels of the first */
+  const WITH = {
+    wall: 'bounce',
+    bounce: 'wall',
+    pull: 'trap',
+    trap: 'pull',
+    wave: 'burst',
+    burst: 'wave',
+    marks: 'gaze',
+    gaze: 'marks',
+    crash: 'scythe',
+    scythe: 'crash',
+    cook: 'cook',
+    shuffle: 'chase',
+    chase: 'shuffle',
+    fix: 'bugs',
+    bugs: 'fix',
+    squeeze: 'sink',
+  };
   const calmDown = (w, B) => {
     w.shots = [];
     w.drops = [];
@@ -2817,7 +3055,7 @@
     const f = w.boss?.flip;
     return f && f.t > 150 ? -1 : 1;
   };
-  const tierOf = (B) => (B.rage ? 2 : B.hp < B.max * 0.75 ? 1 : 0);
+  const tierOf = (B) => B.stage;
   function bossFeed(w, B) {
     const add =
       []; /* posts coming into view turn into the boss's own; the ones on the screen when it arrives flip over, from the top down */
@@ -2834,7 +3072,7 @@
       }
       const t = tierOf(B),
         l = FEEDS[k].say[t],
-        c = (B.said ??= Array.from({ length: 10 }, (_, i) => hash2(w.seed + B.n * 31 + i) % 3));
+        c = (B.said ??= Array.from({ length: 10 }, (_, i) => (hash2(w.seed + B.n * 31 + i) % 12) * 2));
       q.kind = 'bossy';
       q.text = l[c[k]++ % l.length];
       q.n = 1 + k * 10 + t;
@@ -2894,27 +3132,51 @@
   }
   const nextRow = (w) => w.posts.find((q) => !q.gone && q.top > w.birds[0].y + 95 && q.kind !== 'more');
   const slotX = (w, B, i) => B.cx + (i - 1.5) * Math.min(W / 4, 120);
+  /* Where a stage ends, as a share of the health. The Coin Reaper "dies" at the end of his second one. */
+  const ENDS = (B) => (B.k === 5 ? [0.5, 0, 0] : [2 / 3, 1 / 3, 0]);
+  /* A boss feels about three hits in two seconds in full. What comes faster than that still lands, but weaker: a storm of replies is strong, not the end */
+  function dent(B, n) {
+    const M = B.max / 30,
+      T = Math.min(4 * M, (B.feel ?? 3 * M) + ((B.t - (B.feelAt || 0)) / 110) * M);
+    B.feelAt = B.t;
+    const f = Math.min(T, n);
+    B.feel = T - f;
+    return f + (n - f) * 0.07 * M;
+  }
+  function stageUp(w, B) {
+    B.stage++;
+    calmDown(w, B);
+    B.also = null;
+    B.open = 0;
+    B.feel = B.max / 15;
+    B.guard = B.t + 150;
+    B.wait = 130;
+    w.bolts.forEach((s, i) => {
+      s.t = -150 - i * 9;
+      s.to = null;
+    });
+    if (B.k !== 5) B.rage ||= B.t;
+    if (B.k === 2) {
+      B.splits++;
+      const hp = w.diff ? 3 : 2;
+      B.kids = [-1, 1].map((s) => ({ s, hp, t: 0, hit: -99, x: B.x, h: B.h }));
+      w.ev.push('split');
+    }
+    w.ev.push('rage');
+  }
   function hitBoss(w, n) {
     const B = w.boss,
       b = w.birds[0];
-    if (!B || B.dead || B.down) return;
-    B.hp -= n;
+    if (!B || B.dead || B.down || B.t < B.guard) return;
+    const end = B.max * ENDS(B)[B.stage];
+    B.hp = Math.max(end, B.hp - dent(B, n * (B.open > B.t ? 2 : 1)));
+    if (B.hp < end + 0.05) B.hp = end;
     B.hit = w.tick;
     points(w, 30);
     charge(w, 3);
     w.ev.push('bosshit');
     if (B.hp > 0) {
-      if (B.k !== 5 && !B.rage && B.hp <= B.max / 2) {
-        B.rage = B.t;
-        B.wait = 130;
-        w.ev.push('rage');
-      }
-      if (B.k === 2 && B.splits < 2 && B.hp <= B.max * (B.splits ? 0.34 : 0.67)) {
-        B.splits++;
-        const hp = w.diff ? 3 : 2;
-        B.kids = [-1, 1].map((s) => ({ s, hp, t: 0, hit: -99, x: B.x, h: B.h }));
-        w.ev.push('split');
-      }
+      if (B.hp === end) stageUp(w, B);
       return;
     }
     if (B.k === 5 && !B.rage) {
@@ -3144,7 +3406,7 @@
       if (b.high >= w.nextBoss && !w.mega && !w.choice) {
         const n = w.trial === undefined ? w.act : 1,
           K = bossAt(w),
-          k = Math.round((19 + Math.min(n, 7) * 4) * DIFFS[w.diff].hp * TOUGH[K]);
+          k = Math.round((28 + Math.min(n, 7) * 5) * DIFFS[w.diff].hp * TOUGH[K]);
         w.drops = [];
         w.boss = {
           n,
@@ -3163,6 +3425,9 @@
           stun: 0,
           dead: 0,
           rage: 0,
+          stage: 0,
+          guard: 200,
+          open: 0,
           splits: 0,
           kids: [],
           pull: null,
@@ -3196,7 +3461,7 @@
     const u = Math.max(0, Math.min(1, (B.t - 70) / 110));
     B.h = BOSSY + 240 * (1 - u) * (1 - u);
     if (B.t === 180) w.ev.push('slam');
-    if (B.t > 7200) {
+    if (B.t > 10800) {
       B.dead = 1;
       B.fled = true;
       calmDown(w, B);
@@ -3218,7 +3483,10 @@
       if (--B.down === 0) {
         B.hp = Math.ceil(B.max * 0.55);
         B.rage = B.t;
-        B.wait = 130;
+        B.stage = 2;
+        B.guard = B.t + 60;
+        B.feel = B.max / 15;
+        B.wait = 110;
         w.ev.push('rise');
       }
       return;
@@ -3292,15 +3560,34 @@
         if (s.t > 360) B.squeeze = null;
       }
       bossTricks(w, B, b);
-      if (--B.wait <= 0) {
+      if (B.also && B.t >= B.also.at) {
+        const a = B.also.a;
+        B.also = null;
+        ATTACKS[a](w, B, b);
+        B.yell = { t: YELLS[a], a, at: w.tick };
+      }
+      if (--B.wait <= 0 && B.a && B.paid !== B.a && (B.ouch ?? -1) < B.from && !w.mega && still4(w) < 300) {
+        B.paid = B.a;
+        B.open = B.t + 190;
+        B.feel = B.max / 7;
+        B.wait = 130;
+        charge(w, 5);
+        points(w, 60);
+        w.ev.push('dodged');
+      }
+      if (B.wait <= 0) {
         const p = PLANS[B.k],
           a = p[B.a % p.length];
         ATTACKS[a](w, B, b);
         B.a++;
+        B.from = B.t;
         B.yell = { t: YELLS[a], a, at: w.tick };
+        const c = B.stage === 2 ? (B.k === 4 ? (a === 'burst' ? 'wave' : 'burst') : WITH[a]) : 0;
+        if (c) B.also = { a: c, at: B.t + (c === 'cook' ? 200 : 120) };
         B.wait =
-          (LASTS[a] * (B.rage && ['pull', 'crash', 'cook', 'fix', 'squeeze'].includes(a) ? 0.5 : 1) +
-            (Math.max(45, 120 - B.n * 12) - (B.rage ? 35 : 0)) * DIFFS[w.diff].wait) |
+          ((c ? 120 : 0) +
+            LASTS[a] * (B.rage && ['pull', 'crash', 'cook', 'fix', 'squeeze'].includes(a) ? 0.5 : 1) +
+            (Math.max(45, 95 - B.n * 8) - (B.rage ? 25 : 0)) * DIFFS[w.diff].wait) |
           0;
       }
     }
@@ -3496,6 +3783,10 @@
     for (let k = w.bolts.length; k--;) {
       const s = w.bolts[k];
       if (!s || ++s.t < 0) continue;
+      if (s.t === 0) {
+        s.x = b.x;
+        s.y = b.y + 13;
+      }
       if (!B || B.dead) {
         w.bolts.splice(k, 1);
         continue;
@@ -5290,7 +5581,7 @@
     menuWorld = null;
     world = null;
   }
-  const VER = () => 8e4 + W + (byHand() ? 0.5 : 0);
+  const VER = () => 12e4 + W + (byHand() ? 0.5 : 0);
   let sized = '';
   function resize() {
     if (state !== 'over') widen();
@@ -7158,6 +7449,7 @@
     }
     const e = B.yell && w.tick - B.yell.at;
     if (B.stun > 0) tag('Frozen', B.x, y + 72, 14, '#bdeeff');
+    else if (!B.dead && !B.down && B.open > B.t) tag('Dodged! Hits x2', B.x, y + 78, 17, '#8dffb6');
     else if (!B.dead && B.crash && B.crash.t < 250)
       tag(
         B.crash.t < 120 ? 'Crash in ' + Math.ceil((120 - B.crash.t) / 40) : 'Climb!',
@@ -7582,7 +7874,11 @@
     x.fillStyle = '#ff2d50';
     if (v > 0) box(x, X, y, Math.max(8, bw * v), 11, 5);
     x.fillStyle = '#fff';
-    if (!B.rage) x.fillRect(X + bw / 2 - 1, y - 1, 2.5, 13);
+    ENDS(B)
+      .slice(B.stage, 2)
+      .forEach((v) => {
+        if (v) x.fillRect(X + bw * v - 1, y - 1, 2.5, 13);
+      });
     x.fillStyle = 'rgba(255,255,255,.35)';
     if (v > 0) x.fillRect(X + 4, y + 2, Math.max(0, bw * v - 8), 2.5);
     tag(d.name, W / 2, y - 9, 14, '#ffe9a8');
@@ -13670,7 +13966,6 @@
         tag(keys ? 'Press Q for your super' : 'Tap for your super', X, Y - 60, 15, '#ffe27a');
     }
     const more = [];
-    if (w.saved && w.mega?.k !== 'grass') more.push(['B', 'Save spot', canMark(w), pin]);
     if (layer(w, 'seed') && !flying(w) && w.mega.k !== 'grass')
       more.push(['S', 'Launch', canSpend(w), spend]);
     more.forEach(([k, name, ok, f], i) => {
@@ -14055,7 +14350,16 @@
       shake = 1;
       flash = 0.14;
       fly(40, ['#ff3b5c', '#ff8a3d', '#fff'], ...at, 380);
-      banner = { small: 'Half health', big: RAGE[B.k], t: 0, len: 1.2, c: '#ff8a9d' };
+      banner =
+        B.stage === 2
+          ? { small: 'Last stand', big: LAST[B.k], t: 0, len: 1.2, c: '#ffd34d' }
+          : {
+              small: 'Stage 2',
+              big: B.k === 5 ? 'Sell everything' : RAGE[B.k],
+              t: 0,
+              len: 1.2,
+              c: '#ff8a9d',
+            };
     }
     if ((e === 'split' || e === 'kid') && at) fly(24, ['#8dffb6', '#fff', '#3bb32e'], ...at, 300);
     if (e === 'fakeout' && at) {
@@ -14195,7 +14499,7 @@
     mute: 'Freezes the Overlord, reply guys and their replies for 6 seconds. Fly into the frozen ones to smash them.',
     block: 'A bubble that takes one hit and sends it back, or saves you from one fake post.',
     reply: 'You fire replies at reply guys and bosses for 8 seconds.',
-    bookmark: 'Rare. Tap Save spot to mark your post. If he catches you, you go on from there, once.',
+    bookmark: 'Rare. An extra life: if he catches you, you go on from where you are, once.',
     note: 'Marks every fake post in yellow for 18 seconds.',
     trending: 'All points count double for 9 seconds.',
     del: 'Drags fakes and reply guys into the trash, for points, and pushes the Overlord down.',
@@ -14415,7 +14719,7 @@
               sign(g, 'bolt');
             }),
             'Bolts',
-            'Grab them in a boss fight. Each one hits the boss. At half health a boss gets angry, and faster.',
+            'Grab them in a boss fight. Each one hits the boss. Dodge a move and he is open: hits count double. He fights in three stages, and in the last he uses two moves at once.',
           ],
           ...BOSSES.map((B, k) => [boss(k), B.name, B.how]),
         ],
@@ -14507,6 +14811,18 @@
     $('help').firstElementChild.scrollTop = 0;
     $('hpX').focus({ preventScroll: true });
   }
+  const LAST = [
+    'Reply to all',
+    'Final final offer',
+    'Launch everything',
+    'It never sleeps',
+    'Every trick at once',
+    "We're so back",
+    'Trust no lock',
+    'All hands on deck',
+    'Works on my machine',
+    'One last lesson',
+  ];
   const RAGE = [
     'He is not mad',
     'Everything must go',

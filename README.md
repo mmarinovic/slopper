@@ -21,12 +21,11 @@ To host your own copy, put the files on any static host. Before you do, change t
 | Run | Left and right arrows, or A and D | Hold the left or right side of the screen |
 | Jump | Space (hold it to keep jumping) | Automatic |
 | Use your super | Q | Tap your character's button |
-| Save your spot, with a Bookmark | B | Tap **Save spot** |
 | Launch with Seed Round money | S | Tap **Launch** |
 | Pick a power card | 1, 2 or 3 | Tap the card |
 | Pause | P or Esc | Tap the pause button |
 
-The faster you run, the higher you jump. Skip posts to build a combo.
+The faster you run, the higher you jump. Skip posts to build a combo. Keep moving: if you stop steering, the Overlord speeds up.
 
 If you don't want to press Space, turn on "Jump by yourself" in Settings.
 
@@ -35,7 +34,7 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 ## The climb
 
 - **Five acts**, each with its own painted world and a boss at the end. Grab lightning bolts and chain combos to hit it. After the fifth, they come back harder.
-- **Ten bosses.** Each act picks one of two, so runs differ. A boss turns the feed into its own posts, fights in its own way and gets angry at half health.
+- **Ten bosses.** Each act picks one of two, so runs differ. A boss turns the feed into its own posts and fights in its own way, in three stages. In the last one it usually uses two of its moves at once. Dodge a move and your hits count double for a moment.
 - **A super for every character.** Climbing charges it.
 - **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
 - **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and points count 1.5 times. Mythic goes further, doubles your points and adds a twist to every act.
@@ -69,7 +68,7 @@ Like, Repost and Quote launch you. Reply shoots back. Mute freezes the Overlord 
 
 **Going viral:** three Likes or Reposts set off explosions everywhere.
 
-A **Bookmark** is rare. Save a post with it, and when you die you go back to that post in the same run.
+A **Bookmark** is rare. It is an extra life: when the Overlord catches you, you carry on from where you are, once.
 
 ### Meme power-ups
 
