@@ -2091,7 +2091,7 @@
     {
       name: 'The Hype Hydra',
       tip: 'Stay above or below the wave',
-      how: 'Sends a wave across the red band. Fires rockets at the red circles. Lose a head and it grows two small ones, which your bolts hit first.',
+      how: 'Sends a wave across the red band. Fires rockets at the red circles. Lose a head and it grows two small ones, which your shots hit first.',
       say: 'This changes everything!',
       drop: 'A hype wave!',
       c: '#3ee08f',
@@ -2149,7 +2149,7 @@
     {
       name: 'The Agent Swarm',
       tip: 'Only the one with the crown is real',
-      how: 'Four agents, one boss, and they shuffle. Your bolts go to the nearest, so stand under the real one. Small robots chase you: land on them.',
+      how: 'Four agents, one boss, and they shuffle. Your shot goes to the nearest, so get under the crown before you grab a green circle. Small robots chase you: land on them.',
       say: 'We are all the manager.',
       drop: 'A task!',
       c: '#5cc9e6',
@@ -3142,7 +3142,7 @@
     ['wall', 'scythe', 'gaze', 'trap', 'wave', 'squeeze', 'chase', 'sink', 'burst'],
     ['crash', 'scythe'],
     ['cook', 'gate'],
-    ['shuffle', 'chase'],
+    ['chase', 'shuffle'],
     ['fix', 'flip', 'bugs'],
     ['squeeze', 'sink'],
     ['icicles', 'pools'],
@@ -7594,7 +7594,7 @@
     menuWorld = null;
     world = null;
   }
-  const VER = () => 13e4 + W + (byHand() ? 0.5 : 0);
+  const VER = () => 14e4 + W + (byHand() ? 0.5 : 0);
   let sized = '';
   function resize() {
     if (state !== 'over') widen();
@@ -10412,14 +10412,16 @@
     drawWalls(w, at);
     drawMoves(w, at);
     drawPlus(w, at);
-    for (const s of w.bolts) {
-      if (s.t < 0) continue;
-      const y = at(s.y);
-      x.fillStyle = 'rgba(255,226,122,.35)';
-      dot(x, s.x, y + 9, 9);
-      dot(x, s.x, y, 15);
-      x.drawImage(icon('bolt'), s.x - 15, y - 15, 30, 30);
-    }
+    if (inFight(w)) drawShots(w, at);
+    else
+      for (const s of w.bolts) {
+        if (s.t < 0) continue;
+        const y = at(s.y);
+        x.fillStyle = 'rgba(255,226,122,.35)';
+        dot(x, s.x, y + 9, 9);
+        dot(x, s.x, y, 15);
+        x.drawImage(icon('bolt'), s.x - 15, y - 15, 30, 30);
+      }
   }
   /* A name in gold, on a dark band across the screen: for acts and bosses. */
   let banner = null;
@@ -10500,7 +10502,7 @@
     scythe: 'Dodge the scythe',
     gate: 'Leave the red side',
     cook: 'Red floors crack',
-    shuffle: 'Follow the real one',
+    shuffle: 'Follow the crown',
     chase: 'Land on the robots',
     fix: 'The floors move',
     bugs: 'Jump over the bugs',
@@ -10530,6 +10532,10 @@
   };
   const BAD = ['#ff8a9d', '#ff9ab0', '#ff5a8a', '#ff5a70'],
     GOOD = ['#8dffb6', '#3ee08f'];
+  const howTo = (B) => [
+    B.k === 7 ? 'Get under the crown, grab a green circle' : 'Grab a green circle to shoot',
+    '#8dffb6',
+  ];
   function fightSays(w) {
     /* the one message of this moment, and its colour */
     const B = w.boss,
@@ -10544,6 +10550,8 @@
       if (p.age < (bad ? 0.8 : 1.1) && (bad || GOOD.includes(p.c) || (p.big && B.dead)))
         return [p.t.replace(/^\+\d+ /, ''), bad ? '#ff8a9d' : '#8dffb6'];
     }
+    if (unhit(B) && B.t > 90 && B.t <= 330 && !hidden(w, B) && (!w.bosses || !w.bolts.length))
+      return howTo(B);
     if (banner && !(B.yell && B.t < 600)) return [banner.big, '#fff'];
     if (B.dead || B.down) return null;
     if (B.crash && B.crash.t < 250)
@@ -10559,10 +10567,16 @@
       const t = LIVE1[k]?.(B.m[k], R);
       if (t) return [t, '#fff'];
     }
+    if (unhit(B) && B.t > 330 && !hidden(w, B) && !(B.yell && w.tick - B.yell.at < 200)) return howTo(B);
     if (B.open > B.t) return ['Dodged! Hits x2', '#8dffb6'];
     if (B.stun > 0) return ['Frozen', '#8dffb6'];
     const y = B.yell;
-    if (y && w.tick - y.at < 290) return [MOVES[y.a]?.tip || TIPS[y.a] || '', '#fff'];
+    if (y && w.tick - y.at < 290 && !(y.a === 'shuffle' && !hidden(w, B)))
+      return [MOVES[y.a]?.tip || TIPS[y.a] || '', '#fff'];
+    if (B.k === 7 && B.t > 150) {
+      if (hidden(w, B)) return ['Which one had the crown?', '#fff'];
+      if (B.t < 1500) return ['Hit the one with the crown', '#8dffb6'];
+    }
     return null;
   }
   let saysOn = false;
@@ -10627,6 +10641,140 @@
       }
     }
   }
+  /* The Agent Swarm: 1 while the real one is marked, 0 while they shuffle. The mark fades out slowly, so the eye can follow it. */
+  const realK = (w, B) => {
+    const u = B.hide ? w.tick - B.hide : 1e9;
+    return u < 420 ? Math.max(0, 1 - u / 50) : Math.min(1, (u - 420) / 20);
+  };
+  /* How you hit a boss: a green circle is a shot to grab, the shot is a gold streak, and a ring shows where the next one lands. */
+  const shotPic = () =>
+    (art.shot ??= sheet(48, 48, (g) => {
+      g.translate(24, 24);
+      g.fillStyle = '#06331e';
+      dot(g, 0, 0, 21);
+      g.fillStyle = '#fff';
+      dot(g, 0, 0, 19);
+      g.fillStyle = '#1c9a5b';
+      dot(g, 0, 0, 16);
+      poly(g, '#fff', 0, -12, 11, 1, 4.5, 1, 4.5, 11, -4.5, 11, -4.5, 1, -11, 1);
+    }));
+  const unhit = (B) => B && !B.dead && !B.down && B.hp === B.max;
+  function shotGift(w, X, Y, first) {
+    const k = save.set.calm ? 0.5 : (clock * 1.3) % 1;
+    x.strokeStyle = '#8dffb6';
+    x.lineWidth = 3;
+    x.globalAlpha = calmK * (1 - k) * 0.8;
+    x.beginPath();
+    x.arc(X, Y, 19 + k * 13, 0, TAU);
+    x.stroke();
+    x.globalAlpha = 1;
+    x.drawImage(shotPic(), X - 24, Y - 24, 48, 48);
+    if (first) tag('Grab', Math.max(30, Math.min(W - 30, X)), Y - 34, 16, '#8dffb6');
+  }
+  const nextShot = (w) =>
+    w.gifts
+      .filter((g) => g.kind === 'bolt' && g.y > w.birds[0].y - 40 && g.y < w.cam + BOSSY - 60)
+      .sort((p, q) => p.y - q.y)[0];
+  const aimOf = (w, X) => {
+    const B = w.boss;
+    return B.kids[0] || [B, ...B.decoys].sort((p, q) => Math.abs(p.x - X) - Math.abs(q.x - X))[0];
+  };
+  function drawAim(w, at) {
+    /* only where there is a choice: which agent the next shot goes to. While they shuffle it does not tell */
+    const B = w.boss,
+      b = w.birds[0];
+    if (B.k !== 7 || B.dead || B.down || B.t < 180 || !b.alive) return;
+    const c = aimOf(w, b.x),
+      h = hidden(w, B),
+      C = h ? '#fff' : c === B ? '#8dffb6' : '#ff8a9d',
+      Y = at(w.cam + c.h),
+      r = c === B && !h ? 46 : 34,
+      y0 = at(b.y + 13) - 32;
+    x.strokeStyle = C;
+    x.lineWidth = 3;
+    x.globalAlpha = calmK * 0.75;
+    x.setLineDash([3, 10]);
+    x.lineCap = 'round';
+    x.beginPath();
+    x.moveTo(b.x, y0);
+    x.lineTo(c.x, Y + r + 6);
+    x.stroke();
+    x.setLineDash([]);
+    x.globalAlpha = calmK;
+    x.lineWidth = 4;
+    for (let i = 0; i < 4; i++) {
+      const a = (i * TAU) / 4 + TAU / 8;
+      x.beginPath();
+      x.arc(c.x, Y, r, a - 0.36, a + 0.36);
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+  }
+  function drawShots(w, at) {
+    const B = w.boss,
+      b = w.birds[0];
+    for (const s of w.bolts) {
+      if (s.t < 0 || !B) continue;
+      const c = B.kids[0] || s.to || B,
+        X = s.x,
+        y = at(s.y),
+        dx = X - c.x,
+        dy = y - at(w.cam + c.h),
+        d = Math.hypot(dx, dy) || 1,
+        n = Math.min(110, Math.max(16, s.t * 8)),
+        X2 = X + (dx / d) * n,
+        Y2 = y + (dy / d) * n;
+      for (const [q, z, o] of [
+        ['#ffb52e', 20, 0.35],
+        ['#ffe27a', 11, 0.9],
+      ]) {
+        x.globalAlpha = o;
+        poly(
+          x,
+          q,
+          X - ((dy / d) * z) / 2,
+          y + ((dx / d) * z) / 2,
+          X + ((dy / d) * z) / 2,
+          y - ((dx / d) * z) / 2,
+          X2,
+          Y2,
+        );
+      }
+      x.globalAlpha = 1;
+      x.fillStyle = '#ffb52e';
+      dot(x, X, y, 12);
+      x.fillStyle = '#fff';
+      dot(x, X, y, 7);
+      if (s.t < 16) {
+        x.globalAlpha = 1 - s.t / 16;
+        x.strokeStyle = '#ffe27a';
+        x.lineWidth = 4;
+        x.beginPath();
+        x.arc(b.x, at(b.y + 13), 20 + s.t * 1.6, 0, TAU);
+        x.stroke();
+        x.globalAlpha = 1;
+      }
+    }
+  }
+  function drawBang(X, Y, u) {
+    if (!(u >= 0 && u < 26)) return;
+    x.globalAlpha = (1 - u / 26) * calmK;
+    x.strokeStyle = '#ffe27a';
+    x.lineWidth = 5;
+    x.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = (i * TAU) / 8 + 0.2,
+        r = 36 + u * 1.1;
+      trail(
+        x,
+        X + Math.cos(a) * r,
+        Y + Math.sin(a) * r,
+        X + Math.cos(a) * (r + 13),
+        Y + Math.sin(a) * (r + 13),
+      );
+    }
+    x.globalAlpha = calmK;
+  }
   function plainBoss(w, at) {
     /* small, on a floor of its own; it stands where the rules say it is */
     const B = w.boss,
@@ -10639,30 +10787,46 @@
     drawTricks(w, at);
     x.globalAlpha = calmK;
     if (gone > 0) {
-      const z = (B.k === 7 ? 0.34 : B.twin ? 0.36 : 0.44) * gone,
-        wd = B.k === 7 ? 58 : B.twin ? 68 : 88;
+      const K = B.k === 7 ? realK(w, B) : 0,
+        z = (B.k === 7 ? 0.34 + 0.1 * K : B.twin ? 0.36 : 0.44) * gone,
+        wd = B.k === 7 ? 58 + 16 * K : B.twin ? 68 : 88;
+      if (K > 0 && !B.dead && !B.down) {
+        const h = (VH - y) * 0.8,
+          g = x.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, 'rgba(62,224,143,.42)');
+        g.addColorStop(1, 'rgba(62,224,143,0)');
+        x.globalAlpha = calmK * K;
+        x.fillStyle = g;
+        x.fillRect(B.x - wd / 2, y, wd, h);
+        x.globalAlpha = calmK;
+      }
       if (!B.dead && !B.down && B.open > B.t) {
         x.fillStyle = 'rgba(62,224,143,.3)';
         dot(x, B.x, y, 50);
       }
-      if (!B.fled) floor(B.x - wd / 2, y + z * 82, wd, 'plain');
+      if (!B.fled) floor(B.x - wd / 2, y + z * 82, wd, K > 0.5 ? 'green' : 'plain');
       bossFace(w, B.k, B.x, y + (B.down ? 10 : 0), z, {
         ...o,
         hit,
         rot: B.down ? Math.min(1, (170 - B.down) / 40) * 1.25 : 0,
       });
-      if (B.k === 7 && !B.dead && !hidden(w, B)) {
+      if (K > 0 && !B.dead) {
         x.save();
+        x.globalAlpha = calmK * K;
         x.translate(B.x, y);
         x.scale(z, z);
-        crownOn(x, -62, 1);
+        crownOn(x, -62, 1.5);
         x.restore();
       }
       if (!B.dead)
         for (const c of B.decoys || []) {
-          const Y = at(w.cam + c.h);
-          floor(c.x - wd / 2, Y + z * 82, wd, 'plain');
-          bossFace(w, 7, c.x, Y, z, { rage: B.rage, hit: w.tick - c.hit });
+          const Y = at(w.cam + c.h),
+            q = 0.34 - 0.06 * K,
+            v = 58 - 10 * K;
+          x.globalAlpha = calmK * (1 - 0.68 * K);
+          floor(c.x - v / 2, Y + q * 82, v, 'plain');
+          bossFace(w, 7, c.x, Y, q, { rage: B.rage, hit: w.tick - c.hit });
+          x.globalAlpha = calmK;
         }
       if (B.twin) {
         const c = B.twin,
@@ -10670,11 +10834,18 @@
         if (!B.fled) floor(c.x - wd / 2, Y + z * 82, wd, 'plain');
         bossFace(w, 14, c.x, Y, z, { ...o, hit: w.tick - (c.hit || -99) });
       }
+      drawBang(B.x, y, hit);
+      if (B.twin) drawBang(B.twin.x, at(w.cam + B.twin.h), w.tick - (B.twin.hit || -99));
       for (const c of B.kids || []) bossFace(w, 2, c.x, at(w.cam + c.h), 0.3, { hit: w.tick - c.hit });
       if (!B.dead && !B.down && B.t > 150)
-        health(w, B.k === 7 ? B.cx : B.twin ? (B.x + B.twin.x) / 2 : B.x, up(z * 96 + (B.k === 7 ? 26 : 16)));
+        health(
+          w,
+          B.k === 7 ? (K > 0 ? B.x : B.cx) : B.twin ? (B.x + B.twin.x) / 2 : B.x,
+          up(z * 96 + (B.k === 7 ? 30 : 16)),
+        );
     }
     x.globalAlpha = 1;
+    drawAim(w, at);
   }
   const gold = (t, z) =>
     note('gold' + t + z + S, () => {
@@ -12159,7 +12330,7 @@
       const y = at(g.y);
       if (y < -30 || y > VH + 30) continue;
       if (G) {
-        if (g.kind === 'bolt') gift('bolt', g.x, y);
+        if (g.kind === 'bolt') shotGift(w, g.x, y, unhit(w.boss) && g === nextShot(w));
         else {
           x.save();
           x.translate(g.x, y);
@@ -17314,11 +17485,11 @@
         [
           [
             round((g) => {
-              g.scale(2.3, 2.3);
-              sign(g, 'bolt');
+              g.scale(2.1, 2.1);
+              g.drawImage(shotPic(), -24, -24, 48, 48);
             }),
-            'Bolts',
-            'Grab them in a boss fight. Each one hits the boss. Dodge a move and he is open: hits count double. He fights in three stages, and in the last he uses two moves at once.',
+            'Green circles',
+            'Grab one in a boss fight and you shoot the boss. Skip a post in one jump and you shoot too. Dodge a move and he is open: hits count double. He fights in three stages, and in the last he uses two moves at once.',
           ],
           ...BOSSES.map((B, k) => [
             boss(k),

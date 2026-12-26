@@ -33,7 +33,7 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 
 ## The climb
 
-- **Five acts**, each with its own painted world and a boss at the end. Grab lightning bolts and chain combos to hit it. After the fifth, the worlds come round again, harder.
+- **Five acts**, each with its own painted world and a boss at the end. Grab a green circle to shoot it, or skip a post in one jump. After the fifth, the worlds come round again, harder.
 - **14 bosses**, in a new order every run. Each one fights in its own way, in three stages, and the feed turns into plain floors so you can see what is coming. In the last one it uses two moves at once. Dodge a move and your hits count double for a moment.
 - **A super for every character.** Climbing charges it.
 - **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
@@ -44,7 +44,7 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 
 ### The bosses
 
-![A fight with the Take Twins on a wide screen](docs/play.png)
+![A fight with the Agent Swarm on a wide screen](docs/play.png)
 
 | Boss | What it does |
 |---|---|
@@ -55,7 +55,7 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 | The Feed Titan | Steals the attacks of the others and mixes them |
 | The Coin Reaper | Crashes the whole feed, and does not stay dead |
 | The Padlock Prophet | Makes posts crack under you and locks one side of the screen |
-| The Agent Swarm | Four agents, one boss, and they shuffle |
+| The Agent Swarm | Four agents, one boss, and they shuffle. Shoot the one with the crown |
 | The Vibe Coder | Makes the posts slide, and swaps left and right |
 | The Thought Leader | Closes in with an essay from both sides, then lets that sink in |
 | The Lag King | Drops icicles and freezes the posts ahead |
