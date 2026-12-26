@@ -1718,22 +1718,6 @@ input:checked {
   border: 2px solid #6a5ac0;
   text-shadow: none;
 }
-#oDo > * > * {
-  position: relative;
-}
-#oDo > *::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: var(--at, 0%);
-  background: linear-gradient(#b8560f, #94400c);
-}
-#oDo > .now {
-  background: linear-gradient(#b8560f, #8a3a0a);
-  border-color: var(--gold);
-}
 #again {
   min-height: 64px;
   font:

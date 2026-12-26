@@ -5222,11 +5222,11 @@
     },
   };
   function play(n) {
-    if (filming || (save.set.sound && ac?.state === 'running'))
+    if (save.set.sound && ac?.state === 'running')
       try {
         SFX[n]();
       } catch {}
-    if (n === 'hit' && !save.set.calm && !filming) navigator.vibrate?.(40);
+    if (n === 'hit' && !save.set.calm) navigator.vibrate?.(40);
   }
 
   /* ---------- Music, played live: strings, a pulse, drums and a horn. It grows with combos and bosses. ---------- */
@@ -5380,9 +5380,9 @@
     noise(t, 0.06, 0.1 * v, 900, 'lowpass');
   };
   function music() {
-    if (!ac || (ac.state !== 'running' && !filming) || !band) return;
+    if (!ac || ac.state !== 'running' || !band) return;
     const w = world,
-      on = filming || (save.set.sound && save.set.music !== false),
+      on = save.set.sound && save.set.music !== false,
       quiet = state === 'paused' || state === 'pick';
     band.gain.setTargetAtTime(on ? (quiet ? 0.22 : state === 'over' ? 0.4 : 0.75) : 0, now(), 0.12);
     if (!on) return;
@@ -10684,8 +10684,6 @@
     toasts = [];
     fresh = [];
     reel = slot = null;
-    if (film) film.stop = true;
-    film = null;
     plan();
     freshLord();
     acc = 0;
@@ -10739,8 +10737,6 @@
     }
   }
   function home() {
-    if (film) film.stop = true;
-    film = null;
     if (world && world.tick) commit(world);
     slot = reel = null;
     state = 'menu';
@@ -10976,13 +10972,11 @@
     }
   }
 
-  /* ---------- Play of the Game. The run is saved as a list of presses, so its best seconds can be played again, on the end
-   screen or into a video, frame by frame, without having filmed anything during the run. ---------- */
+  /* ---------- Play of the Game. The run is saved as a list of presses, so its best seconds can be played again behind the end
+   screen, without having filmed anything during the run. ---------- */
   let hl = [],
-    mute = false,
-    filming = null,
-    nowAt = null; /* hl: moments worth showing: [when, how good, what it was] */
-  const now = () => nowAt ?? ac.currentTime;
+    mute = false; /* hl: moments worth showing: [when, how good, what it was] */
+  const now = () => ac.currentTime;
   function moment(e, w) {
     const B = w.boss,
       n = w.combo,
@@ -11074,8 +11068,6 @@
       chores,
       mute,
       reeling,
-      filming,
-      nowAt,
       ac,
       sfx,
       band,
@@ -11116,8 +11108,6 @@
         chores,
         mute,
         reeling,
-        filming,
-        nowAt,
         ac,
         sfx,
         band,
@@ -11177,8 +11167,6 @@
         chores: [],
         mute: true,
         reeling: true,
-        filming: null,
-        nowAt: null,
         ...o,
       },
     };
@@ -11280,8 +11268,6 @@
       g.fill();
     }
   }
-  const whoLine = (R) =>
-    [R.title, mine().name === 'You' ? '' : 'playing ' + mine().name].filter(Boolean).join(', ');
   const SITE = () => {
     try {
       const h = new URL(LINK).hostname;
@@ -11290,58 +11276,6 @@
       return '';
     }
   };
-  function intro(R, w, h, t) {
-    /* who did it */
-    const g = x,
-      tall = h > w,
-      k = ease(t / 0.35),
-      u = tall ? w / 360 : (h / 360) * 1.05;
-    curtain(g, w, h, t);
-    g.save();
-    if (tall) {
-      g.save();
-      g.translate(w / 2 + (1 - k) * w, h * 0.6);
-      g.scale(6.4 * u, 6.4 * u);
-      bird(g, mine(), -4, 8, -0.04, t * 0.4);
-      g.restore();
-      golden(g, 'Play of the Game', w / 2, h * 0.16, 40 * u, w * 0.92);
-      plain(g, R.what, w / 2, h * 0.16 + 38 * u, 17 * u, '#d9ccff', w * 0.9);
-      g.fillStyle = 'rgba(18,8,40,.86)';
-      g.fillRect(0, h * 0.79, w * k, 96 * u);
-      g.fillStyle = '#f0b03a';
-      g.fillRect(0, h * 0.79, w * k, 3 * u);
-      golden(g, R.name, w / 2, h * 0.79 + 32 * u, 30 * u, w * 0.9);
-      plain(g, whoLine(R), w / 2, h * 0.79 + 66 * u, 15 * u, '#ffe9a8', w * 0.9);
-    } else {
-      g.save();
-      g.translate(w * 0.79 + (1 - k) * w * 0.5, h * 0.58);
-      g.scale(4.7 * u, 4.7 * u);
-      bird(g, mine(), -4, 8, -0.04, t * 0.4);
-      g.restore();
-      const X = w * 0.05,
-        room = w * 0.58;
-      golden(g, 'Play of the Game', X, h * 0.24, 36 * u, room, 'left');
-      plain(g, R.what, X, h * 0.24 + 34 * u, 17 * u, '#d9ccff', room, 'left');
-      g.fillStyle = 'rgba(18,8,40,.86)';
-      g.fillRect(0, h * 0.6, w * 0.64 * k, 96 * u);
-      g.fillStyle = '#f0b03a';
-      g.fillRect(0, h * 0.6, w * 0.64 * k, 3 * u);
-      golden(g, R.name, X, h * 0.6 + 32 * u, 30 * u, room, 'left');
-      plain(g, whoLine(R), X, h * 0.6 + 68 * u, 15 * u, '#ffe9a8', room, 'left');
-    }
-    g.restore();
-  }
-  function outro(R, w, h, t) {
-    const g = x,
-      u = Math.min(w, h) / 360,
-      k = ease(t / 0.3);
-    curtain(g, w, h, t);
-    golden(g, 'Slopper', w / 2, h * 0.3, 72 * u * (1.3 - 0.3 * k), w * 0.94);
-    plain(g, `${R.name} scored`, w / 2, h * 0.3 + 66 * u, 18 * u, '#d9ccff', w * 0.9);
-    golden(g, R.n.toLocaleString('en'), w / 2, h * 0.3 + 112 * u, 58 * u, w * 0.9);
-    plain(g, 'Can you beat it?', w / 2, h * 0.3 + 169 * u, 20 * u, '#fff', w * 0.9);
-    if (SITE()) plain(g, SITE(), w / 2, h * 0.3 + 199 * u, 19 * u, '#ffd34d', w * 0.9, 'center', 800);
-  }
   /* On the end screen the best moment plays behind everything, again and again. The run is worked out up to it a little at a time,
    the next round already while this one plays. A run without such a moment shows its score card instead. */
   let reel = null,
@@ -11366,15 +11300,6 @@
       w = c.width,
       h = c.height;
     s.t += dt;
-    const j = film;
-    if (j?.c && !j.blob && !j.bad) {
-      const k = Math.max(w / j.c.width, h / j.c.height),
-        a = j.c.width * k,
-        b = j.c.height * k;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.drawImage(j.c, (w - a) / 2, (h - b) / 2, a, b);
-      return;
-    } /* the video, while it is being made */
     const ready = seek(E, s.on && !s.over ? 2 : 8);
     if (!s.on && s.t > 0.6) $('oPic').hidden = false; /* a long run takes a moment */
     if ((!s.on || s.over) && ready) {
@@ -11409,274 +11334,6 @@
       g.fillStyle = `rgba(18,8,40,${f.toFixed(2)})`;
       g.fillRect(0, 0, w, h);
     }
-  }
-  /* The video. Each frame is drawn and encoded in turn, so it comes out smooth on any phone. MP4 with H.264 and AAC, which X takes. */
-  const LIB = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.6/dist/bundles/mediabunny.min.mjs',
-    AAC =
-      'https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.6/dist/bundles/mediabunny-aac-encoder.min.js';
-  const soon = (p) =>
-    Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('too slow')), 2e4))]);
-  /* better a silent video than none */
-  const makeFilm = (R, job) =>
-    shoot(R, job).catch((e) => {
-      if (!job.sound || job.stop) throw e;
-      job.quiet = true;
-      return shoot(R, job);
-    });
-  let film = null; /* the video of one run: {R, at, blob, bad, stop} */
-  const canFilm = () => !!window.VideoEncoder && (!window.claude || !!files);
-  async function shoot(R, job) {
-    const M = await import(LIB),
-      wideOne = W > 400,
-      PX = wideOne ? [1280, 720] : [720, 1280],
-      FPS = 30,
-      q = new M.Quality({ bitrate: 5e6 }),
-      opt = { codec: 'avc', quality: q };
-    if (!(await M.canEncodeVideo('avc', { width: PX[0], height: PX[1], quality: q })))
-      throw new Error('no h264');
-    const aq = { codec: 'aac', quality: new M.Quality({ bitrate: 128e3 }) },
-      can = () => M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, quality: aq.quality });
-    let sound = !job.quiet && (await can().catch(() => false));
-    if (!sound && !job.quiet)
-      try {
-        globalThis.Mediabunny = M;
-        await new Promise((ok, no) => {
-          const s = document.createElement('script');
-          s.src = AAC;
-          s.onload = ok;
-          s.onerror = no;
-          document.head.append(s);
-        });
-        globalThis.MediabunnyAacEncoder.registerAacEncoder();
-        sound = await can();
-      } catch {
-        sound = false;
-      }
-    job.sound = sound;
-    const c = document.createElement('canvas');
-    [c.width, c.height] = PX;
-    job.c = c;
-    const high = 640,
-      wide = (high * PX[0]) / PX[1],
-      T0 = 1.7,
-      T2 = 1.9,
-      off = sound ? new OfflineAudioContext(2, 48000 * 14, 48000) : null;
-    const E = studio(R, c, wide, high, {
-      mute: !sound,
-      filming: {},
-      ac: off,
-      sfx: null,
-      band: null,
-      hall: null,
-      hiss: null,
-      beatAt: 0,
-      beatN: 0,
-      heat: 0,
-      nowAt: 0,
-    });
-    if (off) onStage(E, () => wire());
-    reload(E);
-    while (!seek(E, 12)) {
-      if (job.stop) return null;
-      await new Promise((r) => setTimeout(r));
-    }
-    E.env.world = E.next;
-    const out = new M.Output({
-        format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }),
-        target: new M.BufferTarget(),
-      }),
-      V = new M.CanvasSource(c, opt),
-      A = sound ? new M.AudioBufferSource(aq) : null;
-    out.addVideoTrack(V, { frameRate: FPS });
-    if (A) out.addAudioTrack(A);
-    await out.start();
-    const guess = (T0 + T2 + (R.to - R.from) / 120 + 1.2) * FPS;
-    let f = 0,
-      part = 0,
-      end = 0;
-    for (; ; f++) {
-      if (job.stop) {
-        await out.cancel();
-        return null;
-      }
-      const t = f / FPS;
-      onStage(E, () => {
-        nowAt = t;
-        const g = x;
-        if (t < T0) {
-          g.setTransform(1, 0, 0, 1, 0, 0);
-          if (f === 0) play('act');
-          if (f === 3) play('ult');
-          intro(R, c.width, c.height, t);
-        } else if (!part) {
-          if (wide < W) {
-            const b = world.birds[0],
-              l = Math.max(0, Math.min(W - wide, b.x - wide / 2));
-            E.lx = E.lx === undefined ? l : E.lx + (l - E.lx) * 0.12;
-            OX = -E.lx;
-          }
-          const over = roll(E, 1 / FPS);
-          between(world, Math.min(1, acc / DT), 1 / FPS, () => draw(1 / FPS));
-          g.setTransform(1, 0, 0, 1, 0, 0);
-          const u = Math.min(c.width, c.height) / 360;
-          g.globalAlpha = 0.92;
-          golden(g, 'Slopper', c.width - 10 * u, c.height - 20 * u, 21 * u, 300 * u, 'right');
-          g.globalAlpha = 1;
-          const s = t - T0;
-          if (s < 0.18) {
-            g.fillStyle = `rgba(255,255,255,${(1 - s / 0.18).toFixed(2)})`;
-            g.fillRect(0, 0, c.width, c.height);
-          }
-          if (over || t > 11.5) {
-            part = 1;
-            end = t + 1 / FPS;
-            play('bossdown');
-          }
-        } else {
-          g.setTransform(1, 0, 0, 1, 0, 0);
-          outro(R, c.width, c.height, t - end);
-        }
-        if (sound) music();
-      });
-      await V.add(t, 1 / FPS);
-      job.at = Math.min(0.97, f / guess);
-      if (f % 3 === 0) await new Promise((r) => setTimeout(r));
-      if (part && t - end > T2) break;
-    }
-    V.close();
-    if (A) {
-      const all = await off.startRendering(),
-        n = Math.round(((f + 1) / FPS) * 48000),
-        cut = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: 48000 });
-      for (const k of [0, 1]) {
-        const d = all.getChannelData(k).slice(0, n);
-        for (let i = 0; i < 14400; i++) d[n - 1 - i] *= i / 14400;
-        cut.copyToChannel(d, k);
-      }
-      await soon(A.add(cut));
-      A.close();
-    }
-    await soon(out.finalize());
-    E.env = null;
-    return new Blob([out.target.buffer], { type: 'video/mp4' });
-  }
-  function paintFilm() {
-    /* the buttons say how far the video is */
-    const j = film,
-      v = $('oVid'),
-      q = $('oX'),
-      busy = j && !j.blob && !j.bad,
-      say = (e, t, at, now) => {
-        e.lastElementChild.textContent = t;
-        e.style.setProperty('--at', at + '%');
-        e.classList.toggle('now', !!now);
-      },
-      pct = busy ? Math.round(j.at * 100) : 0,
-      one = busy && `Making ${pct}%`,
-      menu = byMenu(),
-      far = busy && j.want === 'share';
-    v.hidden = !reel || !canFilm() || !!j?.bad;
-    say(
-      v,
-      busy && !far
-        ? one
-        : j?.blob
-          ? j.saved
-            ? 'Saved'
-            : j.tap && j.want !== 'share'
-              ? 'Save now'
-              : 'Save video'
-          : 'Save video',
-      far ? 0 : pct,
-      j?.blob && j.tap && !j.saved && j.want !== 'share',
-    );
-    say(
-      q,
-      far ? one : !menu ? 'Share to X' : j?.blob ? 'Share video' : 'Share',
-      far ? pct : 0,
-      j?.blob && j.want === 'share' && menu,
-    );
-  }
-  /* whether this browser has a share menu that takes files: a phone, outside Claude. It only opens right after a tap, and the
-   video takes longer than that, so there the finished video waits for a second tap. */
-  const byMenu = () => touchShare(new File(['a'], 'a.mp4', { type: 'video/mp4' }));
-  const clip = (j) => (j.file ??= new File([j.blob], `slopper-${j.R.n}.mp4`, { type: 'video/mp4' })),
-    shareable = (j) => {
-      try {
-        return (
-          !window.claude &&
-          matchMedia('(pointer:coarse)').matches &&
-          !!navigator.canShare?.({ files: [clip(j)] })
-        );
-      } catch {
-        return false;
-      }
-    };
-  function startFilm(want) {
-    if (film && !film.bad) {
-      film.want = want;
-      paintFilm();
-      return;
-    }
-    const j = (film = { R: reel, at: 0, blob: null, bad: false, stop: false, want }),
-      t = setInterval(() => {
-        if (film === j) paintFilm();
-      }, 200);
-    paintFilm();
-    makeFilm(reel, j)
-      .then(
-        (b) => {
-          if (film !== j) return;
-          if (!b) {
-            film = null;
-            return;
-          }
-          j.blob = b;
-          if (byMenu()) {
-            j.tap = true;
-            hush(j.want === 'share' ? 'Video ready. Tap Share video' : 'Video ready. Tap Save now');
-          } else if (j.want === 'save') saveFilm();
-        },
-        (e) => {
-          j.bad = true;
-          j.why = String(e);
-          if (film === j && !j.stop) hush('No video on this device. The picture works.');
-        },
-      )
-      .finally(() => {
-        clearInterval(t);
-        if (film === j || !film) paintFilm();
-      });
-  }
-  function saveFilm() {
-    const j = film,
-      ok = () => {
-        j.saved = true;
-        hush('Video saved.');
-        if (film === j) paintFilm();
-      };
-    if (!j?.blob) return;
-    if (shareable(j)) {
-      navigator.share({ files: [clip(j)] }).then(
-        () => {
-          j.saved = true;
-          if (film === j) paintFilm();
-        },
-        () => {},
-      );
-      return;
-    }
-    if (!files) {
-      grabFile(j.blob, clip(j).name);
-      ok();
-      return;
-    }
-    files.save({ filename: clip(j).name, data: j.blob }).then(ok, (e) => {
-      if (e?.code === 'declined') return;
-      hush(j.tap ? 'The video cannot be saved here.' : 'Video ready. Tap Save now');
-      j.tap = true;
-      if (film === j) paintFilm();
-    });
   }
 
   /* ---------- Drawing one frame ---------- */
@@ -15236,13 +14893,15 @@
       note.textContent = 'Hold the picture to save it, then add it to your post.';
     }
   }
+  /* whether this browser has a share menu that takes pictures: a phone, outside Claude */
+  const byMenu = () => touchShare(new File(['a'], 'a.png', { type: 'image/png' }));
   let endCard = null;
   function showCard() {
     endCard = pack(result);
     $('oPic').src = endCard.src;
     $('oPic').alt = `${GAME} card for ${save.nick}: ${result.n} points`;
     $('oX').href = endCard.href;
-    paintFilm();
+    $('oX').lastElementChild.textContent = byMenu() ? 'Share' : 'Share to X';
   }
   function setName() {
     const e = $('oName');
@@ -15262,8 +14921,6 @@
     if (save.nick === was) return;
     store();
     if (reel) reel.name = save.nick;
-    if (film) film.stop = true;
-    film = null;
     showCard();
   };
   const HUSH = {
@@ -15271,20 +14928,19 @@
       hush(t);
     },
   };
-  $('oVid').onclick = () => {
-    if (film?.blob) saveFilm();
-    else startFilm('save');
-  };
   $('oX').onclick = (e) => {
     if (!byMenu()) {
       copyPic(endCard, HUSH, 'Picture copied. Paste it into your post.');
       return;
     }
     e.preventDefault();
-    const send = (f) => navigator.share({ files: [f], text: endCard.text + ' ' + LINK }).catch(() => {});
-    if (film?.blob) send(clip(film));
-    else if (!$('oVid').hidden) startFilm('share');
-    else if (endCard.png) send(new File([endCard.png], `slopper-${endCard.n}.png`, { type: 'image/png' }));
+    if (endCard.png)
+      navigator
+        .share({
+          files: [new File([endCard.png], `slopper-${endCard.n}.png`, { type: 'image/png' })],
+          text: endCard.text + ' ' + LINK,
+        })
+        .catch(() => {});
   };
   function openShare(q, from) {
     shared = { ...q, from };
