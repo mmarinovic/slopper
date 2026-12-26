@@ -40,7 +40,7 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 - **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and points count 1.5 times. Mythic goes further, doubles your points and adds a twist to every act.
 - **68 achievements** that unlock titles, picture frames and trails.
 - **Daily quests** and player levels.
-- **Play of the Game**: a replay of your best moment after each run. Tap your score card to save it as a video.
+- **Play of the Game**: your best moment replays behind your score after a run. Save it as a video, save your score card as a picture, or share it.
 
 ### The bosses
 
@@ -98,7 +98,7 @@ There are 14 characters to unlock. You can also build your own or use your own p
 
 Plain HTML, CSS and JavaScript on one canvas, with no build step. All the art is drawn in code, and all the sounds and music are made in code.
 
-Two things load from elsewhere: the fonts, from Google Fonts, and [Mediabunny](https://mediabunny.dev), from jsDelivr, which writes the video when you open the share panel. The website counts visits with Vercel Web Analytics; on any other host that script is missing and nothing is counted.
+Two things load from elsewhere: the fonts, from Google Fonts, and [Mediabunny](https://mediabunny.dev), from jsDelivr, which writes the video when you ask for one. The website counts visits with Vercel Web Analytics; on any other host that script is missing and nothing is counted.
 
 | File | What's in it |
 |---|---|

@@ -4622,7 +4622,7 @@
             if (ok) {
               const b = el('button', 'sv');
               b.setAttribute('aria-label', `Save the card for ${a.name}`);
-              b.innerHTML = $('oSave').innerHTML;
+              b.innerHTML = DOWN;
               b.onclick = () => saveAch(a, b);
               d.append(b);
             }
@@ -4714,6 +4714,8 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 3e4);
   }
+  const DOWN =
+    '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v12M6.500 10l5.500 5.500 5.500-5.500M4 20.500h16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const slug = (t) =>
     t
       .toLowerCase()
@@ -10737,6 +10739,8 @@
     }
   }
   function home() {
+    if (film) film.stop = true;
+    film = null;
     if (world && world.tick) commit(world);
     slot = reel = null;
     state = 'menu';
@@ -10761,16 +10765,7 @@
       w.kept = true;
       right = n;
       note = 'Practice fights do not count.';
-      result = {
-        n,
-        day: false,
-        top: false,
-        posts: b.high,
-        combo: w.best,
-        bosses: w.bosses,
-        diff: w.diff,
-        from: 'oCard',
-      };
+      result = { n, day: false, top: false, posts: b.high, combo: w.best, bosses: w.bosses, diff: w.diff };
     } else {
       const m = medalFor(n);
       if (m) gain += m[4];
@@ -10824,12 +10819,20 @@
         combo: w.best,
         bosses: w.bosses,
         diff: w.diff,
-        from: 'oCard',
       };
       store();
     }
     $('oTitle').textContent = title;
-    $('oWho').textContent = `The Slop Overlord got you: "${GULP[lord.n % GULP.length]}"`;
+    $('oScore').dataset.n = $('oScore').firstElementChild.textContent = n;
+    $('oScore').style.setProperty('--n', Math.max(3, String(n).length));
+    $('oStats').textContent = [
+      `${b.high} post${b.high === 1 ? '' : 's'}`,
+      w.bosses && `${w.bosses} boss${w.bosses > 1 ? 'es' : ''} beaten`,
+      w.best > 3 && `combo x${w.best}`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    setName();
     $('oNote').textContent = (n < right ? `${l2} ${right}. ` : '') + note;
     {
       const l = fresh.slice().sort((p, q) => q.pts - p.pts),
@@ -10839,16 +10842,12 @@
       if (a) {
         const c = document.createElement('canvas'),
           t = document.createElement('span'),
-          b = document.createElement('b'),
-          i = document.createElement('i');
+          b = document.createElement('b');
         c.width = c.height = 84;
         shieldOn(c.getContext('2d'), 42, 41, 34, a.pts);
         b.textContent = a.name;
         t.append(b, l.length > 1 ? `and ${l.length - 1} more unlocked` : 'Achievement unlocked');
-        i.innerHTML = $('oSave').innerHTML;
-        e.replaceChildren(c, t, i);
-        e.setAttribute('aria-label', `Save the card for ${a.name}`);
-        e.onclick = () => saveAch(a, e);
+        e.replaceChildren(c, t);
       }
     }
     paint();
@@ -11340,110 +11339,75 @@
     golden(g, 'Slopper', w / 2, h * 0.3, 72 * u * (1.3 - 0.3 * k), w * 0.94);
     plain(g, `${R.name} scored`, w / 2, h * 0.3 + 66 * u, 18 * u, '#d9ccff', w * 0.9);
     golden(g, R.n.toLocaleString('en'), w / 2, h * 0.3 + 112 * u, 58 * u, w * 0.9);
-    plain(g, 'Can you beat it?', w / 2, h * 0.3 + 162 * u, 20 * u, '#fff', w * 0.9);
-    if (SITE()) plain(g, SITE(), w / 2, h * 0.3 + 192 * u, 19 * u, '#ffd34d', w * 0.9, 'center', 800);
+    plain(g, 'Can you beat it?', w / 2, h * 0.3 + 169 * u, 20 * u, '#fff', w * 0.9);
+    if (SITE()) plain(g, SITE(), w / 2, h * 0.3 + 199 * u, 19 * u, '#ffd34d', w * 0.9, 'center', 800);
   }
-  /* On the end screen: the score card, then the clip, then again. It runs by itself and waits for nobody. */
+  /* On the end screen the best moment plays behind everything, again and again. The run is worked out up to it a little at a time,
+   the next round already while this one plays. A run without such a moment shows its score card instead. */
   let reel = null,
     slot = null;
   function openSlot() {
     const c = $('oReel');
     reel = bestMoment(world);
-    const b = $('oCard').getBoundingClientRect(),
-      d = Math.min(2, devicePixelRatio || 1);
-    if (!b.width) return;
-    c.width = Math.round(b.width * d);
-    c.height = Math.round(b.height * d);
-    slot = { c, g: c.getContext('2d', { alpha: false }), t: 0, part: 'card', E: null };
+    $('over').classList.remove('on');
+    $('oPic').hidden = !!reel;
+    slot = null;
     if (!reel) return;
-    const wide = W > 400 ? 520 : W,
-      high = (wide * c.height) / c.width;
-    slot.E = studio(reel, c, wide, 640, { S: c.width / wide, chores: [] });
-    slot.high = high;
-    reload(slot.E);
+    c.width = cv.width;
+    c.height = cv.height;
+    const E = studio(reel, c, VW, VH, { S, state: 'over', chores: [] });
+    slot = { c, g: E.env.x, t: 0, on: false, E };
+    reload(E);
   }
   function drawSlot(dt) {
     const s = slot;
     if (!s) return;
-    s.t += dt;
     const { c, g, E } = s,
-      img = $('oPic'),
       w = c.width,
       h = c.height;
-    let ready = false;
-    if (E && s.part === 'card') ready = seek(E, save.set.calm ? 2 : 5);
-    if (s.part === 'card') {
+    s.t += dt;
+    const j = film;
+    if (j?.c && !j.blob && !j.bad) {
+      const k = Math.max(w / j.c.width, h / j.c.height),
+        a = j.c.width * k,
+        b = j.c.height * k;
       g.setTransform(1, 0, 0, 1, 0, 0);
-      curtain(g, w, h, s.t);
-      if (img.complete && img.naturalWidth) {
-        const k = Math.min((w * 0.95) / 16, (h * 0.95) / 9),
-          a = k * 16,
-          b = k * 9,
-          z = save.set.calm ? 1 : 1 + 0.012 * Math.sin(s.t * 2);
-        g.save();
-        g.translate(w / 2, h / 2);
-        g.scale(z, z);
-        g.beginPath();
-        g.roundRect(-a / 2, -b / 2, a, b, b * 0.06);
-        g.clip();
-        g.drawImage(img, -a / 2, -b / 2, a, b);
-        g.restore();
-      }
-      if (ready && s.t > 2.8) {
-        s.part = 'intro';
-        s.t = 0;
-        E.env.world = E.next;
-        E.env.view = { y: 0, of: null };
-        E.env.lord.near = 0;
-        E.env.acc = 0;
-        reload(E);
-      }
+      g.drawImage(j.c, (w - a) / 2, (h - b) / 2, a, b);
       return;
-    }
-    if (s.part === 'intro') {
-      onStage(E, () => {
-        x.setTransform(1, 0, 0, 1, 0, 0);
-        intro(reel, w, h, s.t);
-      });
-      if (s.t > 1.5) {
-        s.part = 'play';
-        s.t = 0;
-      }
-      return;
-    }
-    onStage(E, () => {
-      const over = roll(E, dt),
-        b = world.birds[0];
-      const y = VH - (b.y - world.cam) - 20,
-        to = Math.max(48, Math.min(VH - s.high, y - s.high * 0.56));
-      E.dy = E.dy === undefined || s.t < 0.05 ? to : E.dy + (to - E.dy) * Math.min(1, dt * 5);
-      DY = -E.dy * S;
-      if (E.wide < W) {
-        const l = Math.max(0, Math.min(W - E.wide, b.x - E.wide / 2));
-        E.lx = E.lx === undefined || s.t < 0.05 ? l : E.lx + (l - E.lx) * Math.min(1, dt * 5);
-        OX = -E.lx;
-      }
-      between(world, Math.min(1, acc / DT), dt, () => draw(dt));
-      x.setTransform(1, 0, 0, 1, 0, 0);
-      const u = w / 360;
-      x.fillStyle = 'rgba(18,8,40,.8)';
-      box(x, 8 * u, h - 34 * u, 118 * u, 26 * u, 8 * u);
-      plain(
-        x,
-        reel.n.toLocaleString('en') + ' points',
-        67 * u,
-        h - 20.5 * u,
-        14 * u,
-        '#ffe9a8',
-        108 * u,
-        'center',
-        800,
-      );
-      s.over = over;
-    });
-    if (s.over) {
-      s.part = 'card';
+    } /* the video, while it is being made */
+    const ready = seek(E, s.on && !s.over ? 2 : 8);
+    if (!s.on && s.t > 0.6) $('oPic').hidden = false; /* a long run takes a moment */
+    if ((!s.on || s.over) && ready) {
+      s.on = true;
+      s.over = false;
       s.t = 0;
+      Object.assign(E.env, {
+        world: E.next,
+        view: { y: 0, of: null },
+        acc: 0,
+        feathers: [],
+        toasts: [],
+        freeze: 0,
+        slow: 0,
+        shake: 0,
+        flash: 0,
+      });
+      E.env.lord.near = 0;
+      reload(E);
+      $('oPic').hidden = true;
+      $('over').classList.add('on');
+    }
+    if (!s.on || s.over) return;
+    onStage(E, () => {
+      s.over = roll(E, dt);
+      banner = null;
+      between(world, Math.min(1, acc / DT), dt, () => draw(dt));
+    });
+    const f = Math.max(0, 1 - s.t / 0.3);
+    if (f) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = `rgba(18,8,40,${f.toFixed(2)})`;
+      g.fillRect(0, 0, w, h);
     }
   }
   /* The video. Each frame is drawn and encoded in turn, so it comes out smooth on any phone. MP4 with H.264 and AAC, which X takes. */
@@ -11491,6 +11455,7 @@
     job.sound = sound;
     const c = document.createElement('canvas');
     [c.width, c.height] = PX;
+    job.c = c;
     const high = 640,
       wide = (high * PX[0]) / PX[1],
       T0 = 1.7,
@@ -11596,18 +11561,45 @@
     return new Blob([out.target.buffer], { type: 'video/mp4' });
   }
   function paintFilm() {
-    const b = $('shFilm'),
-      j = film;
-    b.hidden = !j || j.bad;
-    if (b.hidden) return;
-    b.disabled = !j.blob;
-    b.style.setProperty('--at', (j.blob ? 100 : Math.round(j.at * 100)) + '%');
-    b.textContent = j.blob
-      ? shareable(j)
-        ? 'Share the video'
-        : 'Save the video'
-      : `Making your video, ${Math.round(j.at * 100)}%`;
+    /* the buttons say how far the video is */
+    const j = film,
+      v = $('oVid'),
+      q = $('oX'),
+      busy = j && !j.blob && !j.bad,
+      say = (e, t, at, now) => {
+        e.lastElementChild.textContent = t;
+        e.style.setProperty('--at', at + '%');
+        e.classList.toggle('now', !!now);
+      },
+      pct = busy ? Math.round(j.at * 100) : 0,
+      one = busy && `Making ${pct}%`,
+      menu = byMenu(),
+      far = busy && j.want === 'share';
+    v.hidden = !reel || !canFilm() || !!j?.bad;
+    say(
+      v,
+      busy && !far
+        ? one
+        : j?.blob
+          ? j.saved
+            ? 'Saved'
+            : j.tap && j.want !== 'share'
+              ? 'Save now'
+              : 'Save video'
+          : 'Save video',
+      far ? 0 : pct,
+      j?.blob && j.tap && !j.saved && j.want !== 'share',
+    );
+    say(
+      q,
+      far ? one : !menu ? 'Share to X' : j?.blob ? 'Share video' : 'Share',
+      far ? pct : 0,
+      j?.blob && j.want === 'share' && menu,
+    );
   }
+  /* whether this browser has a share menu that takes files: a phone, outside Claude. It only opens right after a tap, and the
+   video takes longer than that, so there the finished video waits for a second tap. */
+  const byMenu = () => touchShare(new File(['a'], 'a.mp4', { type: 'video/mp4' }));
   const clip = (j) => (j.file ??= new File([j.blob], `slopper-${j.R.n}.mp4`, { type: 'video/mp4' })),
     shareable = (j) => {
       try {
@@ -11620,18 +11612,13 @@
         return false;
       }
     };
-  function startFilm() {
-    /* when the share panel opens; closing it stops the work */
-    if (!reel || !canFilm()) {
-      if (!film || film.R !== reel) film = null;
+  function startFilm(want) {
+    if (film && !film.bad) {
+      film.want = want;
       paintFilm();
       return;
     }
-    if (film?.R === reel && (film.blob || film.bad)) {
-      paintFilm();
-      return;
-    }
-    const j = (film = { R: reel, at: 0, blob: null, bad: false, stop: false }),
+    const j = (film = { R: reel, at: 0, blob: null, bad: false, stop: false, want }),
       t = setInterval(() => {
         if (film === j) paintFilm();
       }, 200);
@@ -11639,42 +11626,57 @@
     makeFilm(reel, j)
       .then(
         (b) => {
+          if (film !== j) return;
+          if (!b) {
+            film = null;
+            return;
+          }
           j.blob = b;
-          if (!b && film === j) film = null;
+          if (byMenu()) {
+            j.tap = true;
+            hush(j.want === 'share' ? 'Video ready. Tap Share video' : 'Video ready. Tap Save now');
+          } else if (j.want === 'save') saveFilm();
         },
         (e) => {
           j.bad = true;
           j.why = String(e);
-          if (film === j && !j.stop)
-            $('shNote').textContent = 'The video could not be made here. The picture works.';
+          if (film === j && !j.stop) hush('No video on this device. The picture works.');
         },
       )
       .finally(() => {
         clearInterval(t);
-        if (film === j) paintFilm();
+        if (film === j || !film) paintFilm();
       });
   }
   function saveFilm() {
-    const j = film;
+    const j = film,
+      ok = () => {
+        j.saved = true;
+        hush('Video saved.');
+        if (film === j) paintFilm();
+      };
     if (!j?.blob) return;
-    const n = $('shNote');
     if (shareable(j)) {
-      navigator.share({ files: [clip(j)], text: shared.text + ' ' + LINK }).catch(() => {});
+      navigator.share({ files: [clip(j)] }).then(
+        () => {
+          j.saved = true;
+          if (film === j) paintFilm();
+        },
+        () => {},
+      );
       return;
     }
     if (!files) {
       grabFile(j.blob, clip(j).name);
-      n.textContent = 'Video saved. Add it to your post.';
+      ok();
       return;
     }
-    files.save({ filename: clip(j).name, data: j.blob }).then(
-      () => {
-        n.textContent = 'Video saved. Add it to your post.';
-      },
-      (e) => {
-        if (e?.code !== 'declined') n.textContent = 'The video cannot be saved here.';
-      },
-    );
+    files.save({ filename: clip(j).name, data: j.blob }).then(ok, (e) => {
+      if (e?.code === 'declined') return;
+      hush(j.tap ? 'The video cannot be saved here.' : 'Video ready. Tap Save now');
+      j.tap = true;
+      if (film === j) paintFilm();
+    });
   }
 
   /* ---------- Drawing one frame ---------- */
@@ -14978,7 +14980,8 @@
     }
     music();
     if (state === 'over') {
-      if ($('sharing').hidden) drawSlot(dt);
+      drawSlot(dt);
+      if (slot?.on) return;
       if (clock - overAt > 0.4 && ++still % 12) return;
     }
     if (world) between(world, state === 'play' ? Math.min(1, acc / DT) : 1, dt, () => draw(dt));
@@ -15131,9 +15134,16 @@
         if (save.wear.title) label(save.wear.title, 72, 51, 13.5, '#8a3bd0', 150);
         else label(when, 72, 52, 13.5, grey);
       }
-      const d = String(q.n).length,
-        z = px ? [72, 72, 64, 48, 38, 32][d] || 28 : [84, 84, 84, 76, 64, 52][d] || 44;
-      words(q.n, 22 + z * 0.31 * Math.max(1.4, d), px ? 114 : 103, z);
+      const d = String(q.n).length;
+      let z = [72, 72, 64, 48, 38, 32][d] || 28,
+        mid = 22 + z * 0.31 * Math.max(1.4, d);
+      if (!px) {
+        x.font = LOUD(100).f;
+        const wide = x.measureText(String(q.n)).width / 100;
+        z = Math.min(66, 196 / (wide + 0.2));
+        mid = 20 + z * (wide / 2 + 0.1);
+      }
+      words(q.n, mid, px ? 114 : 103.5 - z * 0.065, z);
       if (px) words(stats.split(',')[0], 22 + stats.split(',')[0].length * 4, 163, 14, '#ffffff');
       else {
         const [a, ...r] = stats.split(', ');
@@ -15163,7 +15173,7 @@
           204.5,
           13.5,
           '#d3214a',
-          158,
+          150,
         );
       if (!px) ringOn(x, 42, 40, 21.5);
       flyer(mine(), px ? 300 : 298, 96, -0.12, 0.05, false, px ? 3 : 3.3);
@@ -15232,13 +15242,50 @@
     $('oPic').src = endCard.src;
     $('oPic').alt = `${GAME} card for ${save.nick}: ${result.n} points`;
     $('oX').href = endCard.href;
-    $('oHint').textContent =
-      reel && canFilm() && !film?.bad
-        ? 'Tap the picture for a video of it, or to change the name.'
-        : 'Tap the picture to change the name.';
+    paintFilm();
   }
-  $('oX').onclick = () => copyPic(endCard, $('oHint'), 'Picture copied. Paste it into your post.');
-  $('oCard').onclick = () => openShare(result, 'oCard');
+  function setName() {
+    const e = $('oName');
+    e.value = save.nick;
+    e.style.setProperty('--w', save.nick.length + 1);
+  }
+  $('oName').oninput = () => {
+    $('oName').style.setProperty('--w', $('oName').value.length + 1);
+  };
+  $('oName').onkeydown = (e) => {
+    if (e.key === 'Enter') $('oName').blur();
+  };
+  $('oName').onchange = () => {
+    const was = save.nick;
+    save.nick = cleanNick($('oName').value);
+    setName();
+    if (save.nick === was) return;
+    store();
+    if (reel) reel.name = save.nick;
+    if (film) film.stop = true;
+    film = null;
+    showCard();
+  };
+  const HUSH = {
+    set textContent(t) {
+      hush(t);
+    },
+  };
+  $('oVid').onclick = () => {
+    if (film?.blob) saveFilm();
+    else startFilm('save');
+  };
+  $('oX').onclick = (e) => {
+    if (!byMenu()) {
+      copyPic(endCard, HUSH, 'Picture copied. Paste it into your post.');
+      return;
+    }
+    e.preventDefault();
+    const send = (f) => navigator.share({ files: [f], text: endCard.text + ' ' + LINK }).catch(() => {});
+    if (film?.blob) send(clip(film));
+    else if (!$('oVid').hidden) startFilm('share');
+    else if (endCard.png) send(new File([endCard.png], `slopper-${endCard.n}.png`, { type: 'image/png' }));
+  };
   function openShare(q, from) {
     shared = { ...q, from };
     $('nick').value = save.nick;
@@ -15247,7 +15294,6 @@
     $('shPicCopy').textContent = 'Copy picture';
     $('shPicCopy').hidden = !!files || !canCopy();
     $('shNote').textContent = HINT();
-    startFilm();
     $('sharing').hidden = false;
     $('sharing').firstElementChild.scrollTop = 0;
     $('shX').focus({ preventScroll: true });
@@ -15259,12 +15305,7 @@
     $('shPost').href = shared.href;
   }
   function closeShare() {
-    if (film && !film.blob) {
-      film.stop = true;
-      film = null;
-    }
     $('sharing').hidden = true;
-    if (state === 'over') showCard();
     $(shared.from).focus({ preventScroll: true });
   }
   $('shX').onclick = closeShare;
@@ -15744,7 +15785,6 @@
         }),
       );
   };
-  $('shFilm').onclick = saveFilm;
   $('toQuests').onclick = () => {
     paintQuests();
     show('quests');
