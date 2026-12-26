@@ -34,7 +34,7 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 ## The climb
 
 - **Five acts**, each with its own painted world and a boss at the end. Grab lightning bolts and chain combos to hit it. After the fifth, the worlds come round again, harder.
-- **14 bosses**, in a new order every run. A boss turns the feed into its own posts and fights in its own way, in three stages. In the last one it uses two moves at once. Dodge a move and your hits count double for a moment.
+- **14 bosses**, in a new order every run. Each one fights in its own way, in three stages, and the feed turns into plain floors so you can see what is coming. In the last one it uses two moves at once. Dodge a move and your hits count double for a moment.
 - **A super for every character.** Climbing charges it.
 - **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
 - **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and have one more move, and points count 1.5 times. Mythic goes further, gives every boss a second extra move, doubles your points and adds a twist to every act.
