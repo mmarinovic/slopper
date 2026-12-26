@@ -1,6 +1,6 @@
 # Slopper: Overlord Rising
 
-[![A founder with a jetpack escapes the Slop Overlord up a tower of posts](preview.jpg)](https://slopper.fun)
+[![A founder with a jetpack in front of the Slop Overlord and five other bosses, above the title Slopper: Overlord Rising](overlord-rising.jpg)](https://slopper.fun)
 
 **An arcade climbing game about a timeline of AI slop.**
 
