@@ -33,26 +33,35 @@ The **Guide** in Settings explains every post, pick-up, power-up, card, super an
 
 ## The climb
 
-- **Five acts**, each with its own painted world and a boss at the end. Grab lightning bolts and chain combos to hit it. After the fifth, they come back harder.
-- **Ten bosses.** Each act picks one of two, so runs differ. A boss turns the feed into its own posts and fights in its own way, in three stages. In the last one it usually uses two of its moves at once. Dodge a move and your hits count double for a moment.
+- **Five acts**, each with its own painted world and a boss at the end. Grab lightning bolts and chain combos to hit it. After the fifth, the worlds come round again, harder.
+- **14 bosses**, in a new order every run. A boss turns the feed into its own posts and fights in its own way, in three stages. In the last one it uses two moves at once. Dodge a move and your hits count double for a moment.
 - **A super for every character.** Climbing charges it.
 - **Power cards.** Beat a boss and pick one of three, from Common to Legendary.
-- **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and points count 1.5 times. Mythic goes further, doubles your points and adds a twist to every act.
-- **68 achievements** that unlock titles, picture frames and trails.
+- **Normal, Heroic and Mythic**, compared side by side in Settings. On Heroic the Overlord is faster and closer, reply guys come sooner, bosses are tougher and have one more move, and points count 1.5 times. Mythic goes further, gives every boss a second extra move, doubles your points and adds a twist to every act.
+- **72 achievements** that unlock titles, picture frames and trails.
 - **Daily quests** and player levels.
 - **Play of the Game**: your best moment replays behind your score after a run. Save your score card as a picture, or share it.
 
 ### The bosses
 
-![A fight with the Coin Reaper on a wide screen](docs/play.png)
+![A fight with the Take Twins on a wide screen](docs/play.png)
 
-| Act | One of these two |
+| Boss | What it does |
 |---|---|
-| I | The Reply King, or The Thought Leader |
-| II | The Funnel Baron, or The Coin Reaper |
-| III | The Hype Hydra, or The Vibe Coder |
-| IV | The Algorithm, or The Agent Swarm |
-| V | The Feed Titan, or The Padlock Prophet |
+| The Reply King | Builds walls of replies with one gap, and throws angry bubbles |
+| The Funnel Baron | Pulls you into the lane under him and rains fake coins |
+| The Hype Hydra | Fires rockets. Take off a head and it grows two small ones |
+| The Algorithm | Follows you with its beam and hides the posts marked red |
+| The Feed Titan | Steals the attacks of the others and mixes them |
+| The Coin Reaper | Crashes the whole feed, and does not stay dead |
+| The Padlock Prophet | Makes posts crack under you and locks one side of the screen |
+| The Agent Swarm | Four agents, one boss, and they shuffle |
+| The Vibe Coder | Makes the posts slide, and swaps left and right |
+| The Thought Leader | Closes in with an essay from both sides, then lets that sink in |
+| The Lag King | Drops icicles and freezes the posts ahead |
+| The Take Twins | One is all gloom, one is all hype. The post you land on decides your side |
+| The Burnout Lord | Wants it by Friday. Brings a hammer and burning emails |
+| The Old Prompt | Gives you orders. Obey, unless it says to ignore that |
 
 ## What's in the feed
 
@@ -92,7 +101,7 @@ A **Bookmark** is rare. It is an extra life: when the Overlord catches you, you 
 
 There are 14 characters to unlock. You can also build your own or use your own picture. Progress and pictures stay in your browser.
 
-![The menu, the Hype Hydra and the Padlock Prophet on a phone](docs/phone.png)
+![The menu, the Hype Hydra and the Burnout Lord on a phone](docs/phone.png)
 
 ## Code
 
